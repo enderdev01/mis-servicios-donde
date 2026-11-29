@@ -17,14 +17,14 @@ const DESKTOP = { width: 1280, height: 900 };
 
 /**
  * Opens the mobile sheet and waits for it to finish rising. `aria-expanded`
- * flips synchronously while the `.42s` transform is still running, so any
+ * flips synchronously while the `.28s` transform is still running, so any
  * assertion about where something sits on screen has to wait for the slide to
  * settle — otherwise it measures the sheet mid-flight.
  */
 async function openSheet(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Ver el panel' }).click();
   await expect(page.locator('#grip')).toHaveAttribute('aria-expanded', 'true');
-  // Wait for the `.42s` transform to reach its resting identity matrix. Polling
+  // Wait for the `.28s` transform to reach its resting identity matrix. Polling
   // the sheet's top edge for two equal reads is not enough: the transition may
   // not have started yet when the first pair is taken, and the loop then exits
   // at the peek position — which passes alone and fails under load.
@@ -50,8 +50,31 @@ async function canFocus(page: Page, selector: string): Promise<boolean> {
   }, selector);
 }
 
+test('sizes every tappable control of the report form to at least 44px (#32)', async ({ page }) => {
+  await asReturningVisitor(page);
+  await page.setViewportSize(MOBILE);
+  await page.goto('/');
+  await openSheet(page);
+  await page.getByRole('tab', { name: 'Reportar' }).click();
+  // Two services so the company selects are in the form too.
+  await page.getByRole('checkbox', { name: 'Agua' }).check();
+  await page.getByRole('checkbox', { name: 'Luz' }).check();
+
+  const heights = await page.evaluate(() => {
+    // A checkbox or radio is tapped through its label, so the label is the target.
+    const targets = Array.from(document.querySelectorAll<HTMLElement>('#report-form label:has(input), #report-form select, #report-form button'));
+    return targets.map((target) => ({ name: target.textContent?.trim() || target.getAttribute('aria-label') || target.tagName, height: target.getBoundingClientRect().height }));
+  });
+  expect(heights.length).toBeGreaterThanOrEqual(8);
+  for (const { name, height } of heights) expect(height, name).toBeGreaterThanOrEqual(44);
+  // The shorter note keeps its meaning.
+  await expect(page.locator('#report-panel .fine').last()).toContainText(/ubicación exacta.*una sola vez.*zona amplia.*descarta/);
+});
+
 test('splits the mobile panel into a report tab and a reports tab', async ({ page }) => {
   await asReturningVisitor(page);
+  // With nothing reported the filters are hidden altogether (UX2-14), so one area gives them a reason to show.
+  await page.route('**/v1/cells', (route) => route.fulfill({ json: [{ h3Cell: '898e62c0cdbffff', service: 'water', provider: 'sedapal', confirmed: true }] }));
   await page.setViewportSize(MOBILE);
   await page.goto('/');
   await openSheet(page);
@@ -68,7 +91,7 @@ test('splits the mobile panel into a report tab and a reports tab', async ({ pag
   expect(order, 'report on the left, reports on the right').toEqual(['Reportar', 'Reportes']);
 
   // One panel at a time.
-  await expect(page.getByRole('heading', { name: 'Reportar un corte' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Se fue o volvió el servicio?' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Cortes cerca tuyo' })).toBeHidden();
   await expect(page.getByLabel('Ver distrito')).toBeHidden();
 
@@ -81,10 +104,11 @@ test('splits the mobile panel into a report tab and a reports tab', async ({ pag
   await reports.click();
   await expect(reports).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { name: 'Cortes cerca tuyo' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Reportar un corte' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: '¿Se fue o volvió el servicio?' })).toBeHidden();
   await expect(page.locator('#report-form')).toBeHidden();
   expect(await canFocus(page, '#submit'), 'the hidden form is unfocusable').toBe(false);
-  expect(await canFocus(page, '#district-filter'), 'the shown filters are focusable').toBe(true);
+  // The filters sit behind a closed summary on a phone (UX2-14): that summary is what the shown panel exposes.
+  expect(await canFocus(page, '#filters-summary'), 'the shown filters are focusable').toBe(true);
 
   // The legend decodes the same levels the list and the map blobs use, so it
   // travels with the reports tab.
@@ -204,7 +228,7 @@ test('shows both desktop panels and declares no tabs there', async ({ page }) =>
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Cortes cerca tuyo' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Reportar un corte' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Se fue o volvió el servicio?' })).toBeVisible();
   await expect(page.locator('#report-form')).toBeVisible();
   await expect(page.locator('#map-legend')).toBeVisible();
 
@@ -240,4 +264,31 @@ test('moves the tab semantics with the layout across a resize', async ({ page })
       return { role: panel?.getAttribute('role') ?? null, tabindex: panel?.getAttribute('tabindex') ?? null };
     }));
   expect(leftovers).toEqual([{ role: null, tabindex: null }, { role: null, tabindex: null }]);
+});
+
+/*
+ * The sheet is anchored to the bottom. Sized by its content, the taller reports
+ * tab pushed the strip 149px up the screen right after the tap, so the thumb
+ * landed on whatever slid under it. The strip must stay put on both tabs.
+ */
+test('keeps the mobile tab strip in place when switching tabs', async ({ page }) => {
+  await asReturningVisitor(page);
+  await page.route('**/v1/cells', (route) => route.fulfill({
+    json: [
+      { h3Cell: '898e62c0cdbffff', service: 'water', provider: 'sedapal', confirmed: true },
+      { h3Cell: '898e62c01afffff', service: 'internet', provider: 'movistar', confirmed: false },
+    ],
+  }));
+  await page.setViewportSize(MOBILE);
+  await page.goto('/');
+  await openSheet(page);
+
+  const stripTop = () => page.evaluate(() =>
+    document.querySelector('.rail-tabs')?.getBoundingClientRect().top ?? Number.NaN);
+  const onReport = await stripTop();
+  await page.getByRole('tab', { name: 'Reportes' }).click();
+  await expect(page.getByRole('heading', { name: 'Cortes cerca tuyo' })).toBeVisible();
+  expect(Math.abs((await stripTop()) - onReport), 'strip moved after switching to Reportes').toBeLessThanOrEqual(2);
+  await page.getByRole('tab', { name: 'Reportar' }).click();
+  expect(Math.abs((await stripTop()) - onReport), 'strip moved after switching back').toBeLessThanOrEqual(2);
 });

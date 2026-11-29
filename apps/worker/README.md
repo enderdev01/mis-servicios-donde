@@ -1,41 +1,47 @@
 # Cloudflare Worker API
 
-The production API for mis-servicios. It serves the same routes and runs the same SQL as `apps/api`
-(`/health`, `/v1/reports`, `/v1/cells`, `/v1/zones`, `/v1/zones/:slug/notice`), but as a Cloudflare Worker.
-`apps/api` stays as the Node reference implementation, the migration runner (`db:migrate:deploy`), the seed and the
-purge CLI.
+The API for mis-servicios, and the only backend in this repo. A Hono app on Cloudflare Workers with a D1 database
+(`/health`, `/v1/device`, `/v1/reports`, `/v1/cells`, `/v1/zones`, `/v1/zones/:slug/notice`).
 
-| Node API | Worker |
-|---|---|
-| NestJS + Express | Hono |
-| `pg.Pool` | `pg.Client` through Hyperdrive, one per request |
-| three `setTimeout` workers | one `Scheduler` Durable Object alarm (dispatch, expiry, retention) |
-| in-memory rate limiter | Workers Rate Limiting binding (global) + `ReportLimiter` Durable Object (5 reports per hour per IP) |
-| helmet | Hono `secureHeaders` |
-| `process.env` | `process.env` (populated from vars and secrets by `nodejs_compat`) |
+## How it works
+
+- **Database:** D1 through the `DB` binding. The schema and the ten pilot zones are the migrations in `migrations/`.
+- **Background jobs:** one `Scheduler` Durable Object alarm runs alert dispatch, episode expiry and retention. An hourly cron only re-arms a missing alarm.
+- **Report intake:** a `CellCoordinator` Durable Object per H3 cell serializes the read-decide-write of a report.
+- **Rate limits:** a Workers Rate Limiting binding (120 requests per 60 s per IP) and a `ReportLimiter` Durable Object (per hour: 60 reports per IP, 5 reports per signed device id, 60 issued ids per IP). A `429 rate_limited` carries a `Retry-After` header and `retryAfterSeconds` in the body. If the binding or the secret is missing the Worker answers `503 service_unavailable` instead of letting traffic through.
+- **Report errors:** `POST /v1/reports` answers `503 intake_paused` (intake gates off), `422 outside_pilot_zone` (point outside every approved zone), `400 report_unavailable` (invalid body or missing server configuration), `409 already_reported` / `submission_conflict`, `413 payload_too_large` and `429 rate_limited`.
+- **Config:** `process.env`, filled from `vars` and secrets by `nodejs_compat`.
 
 ## Local development
 
 ```sh
-docker compose up -d postgres
-DATABASE_URL=postgresql://mis_servicios:mis_servicios@127.0.0.1:54329/mis_servicios npm run db:seed -w @mis-servicios/api
-npm run dev -w @mis-servicios/worker -- --var INTAKE_ENABLED:true --var PUBLIC_MAP_ENABLED:true --var DEVICE_TOKEN_SECRET:local-only
+npm run db:migrate:local -w @mis-servicios/worker
+npm run dev -w @mis-servicios/worker -- --var INTAKE_ENABLED:true --var RETENTION_WORKER_ENABLED:true --var PUBLIC_MAP_ENABLED:true --var DEVICE_TOKEN_SECRET:local-only
 ```
 
-`wrangler dev` runs the Worker on workerd and reaches Postgres through the `localConnectionString` in
-`wrangler.jsonc`. Checks: `npm run typecheck`, `npm run test:unit` and `npm run build` (bundle dry run) in this workspace.
+`wrangler dev` serves the Worker on `http://127.0.0.1:8787` with a local D1 database. Checks, in this workspace:
+`npm run typecheck`, `npm run test:unit` (unit tests plus the D1 integration tests, run on workerd) and `npm run build` (bundle dry run).
 
 ## Deploy to production
 
-1. **Production database.** Use a database that is not the preview one. Take its **pooled** connection string and apply
-   the schema and the pilot zones from your machine:
+After the one-time setup below, every push to `master` deploys the Worker: the `deploy-worker` job in
+`.github/workflows/ci.yml` runs after `verify` passes, applies the remote D1 migrations, then runs `wrangler deploy`.
+It needs two secrets in the repository's `production` environment (Settings → Environments):
+
+- `CLOUDFLARE_API_TOKEN`: an API token with **Workers Scripts: Edit** and **D1: Edit** on the account (the
+  "Edit Cloudflare Workers" template plus D1: Edit also works if the first run asks for more).
+- `CLOUDFLARE_ACCOUNT_ID`: the account id shown in the Cloudflare dashboard.
+
+Migrations run before the deploy, so a migration must keep the running Worker working (add, do not rename or drop,
+in the same release). The steps below are the first deploy, or a manual one:
+
+1. **D1 database.** Create it and paste the printed id into `d1_databases[0].database_id` in `wrangler.jsonc`:
    ```sh
-   DATABASE_URL='<pooled-connection-string>' npm run db:migrate:deploy -w @mis-servicios/api
-   DATABASE_URL='<pooled-connection-string>' npm run db:seed -w @mis-servicios/api
+   npx wrangler d1 create mis-servicios
    ```
-2. **Hyperdrive.** Create the config and paste its id into `hyperdrive[0].id` in `wrangler.jsonc`:
+2. **Schema and pilot zones.** Apply the migrations (0002 inserts the ten zones):
    ```sh
-   npx wrangler hyperdrive create mis-servicios-db --connection-string='<pooled-connection-string>'
+   npm run db:migrate:remote -w @mis-servicios/worker
    ```
 3. **Secrets.** Generate a new `DEVICE_TOKEN_SECRET` (`openssl rand -hex 32`); never reuse a value that was ever committed.
    ```sh
@@ -43,20 +49,16 @@ npm run dev -w @mis-servicios/worker -- --var INTAKE_ENABLED:true --var PUBLIC_M
    npx wrangler secret put TELEGRAM_BOT_TOKEN
    npx wrangler secret put TELEGRAM_CHAT_ID
    ```
-4. **Deploy.** `npm run deploy -w @mis-servicios/worker`. All product gates start `false`.
-5. **Verify** with gates off: `GET /health` is 200, `GET /v1/zones` lists the zones, `GET /v1/cells` is `[]`.
+4. **Deploy.** `npm run deploy -w @mis-servicios/worker`. Intake, dispatch and retention start `false`.
+5. **Verify** with those gates off: `GET /health` is 200, `GET /v1/zones` lists the zones, `GET /v1/cells` is `[]`.
 6. **Point the web at it.** Change the `destination` of both rewrites in `apps/web/vercel.json` to the Worker URL.
 7. **Enable the gates in order**, editing `vars` in `wrangler.jsonc` and redeploying: `PUBLIC_MAP_ENABLED`, then
-   `INTAKE_ENABLED`, then `ALERT_DISPATCH_ENABLED` (see "Gates and workers" in the root README), then
-   `RETENTION_WORKER_ENABLED` once data collection starts.
+   `ALERT_DISPATCH_ENABLED` (see "Gates and workers" in the root README), then `RETENTION_WORKER_ENABLED`, then
+   `INTAKE_ENABLED`. Intake is refused while retention is off.
 
-## Differences to know
+## Notes
 
-- **Database wake budget.** The scheduler keeps the same adaptive dispatch delay (`ALERT_DISPATCH_INTERVAL_SECONDS` to
-  `ALERT_DISPATCH_IDLE_INTERVAL_SECONDS`), but the expiry job still queries every `EPISODE_EXPIRY_INTERVAL_SECONDS`
-  (default 300). On a provider that suspends after five idle minutes that default keeps the database awake: set it above the
-  suspend window in `vars`. The hourly cron only re-arms a missing alarm and never queries the database.
-- **Rate limits.** `RATE_LIMIT_*` and `RATE_LIMIT_MAX_KEYS` no longer apply: the global limit is 120 requests per 60 s
-  per IP in `wrangler.jsonc`. `REPORT_RATE_LIMIT_MAX` and `REPORT_RATE_LIMIT_WINDOW_MS` still tune the report limit.
-- **Not used here:** `PORT`, `DATABASE_URL`, `DB_POOL_MAX`, `DB_IDLE_TIMEOUT_MS`, `DB_CONNECTION_TIMEOUT_MS`.
-- **Client IP** comes from `cf-connecting-ip`; limiter objects are named by a digest of it, never by the address.
+- **Expiry interval.** The expiry job runs every `EPISODE_EXPIRY_INTERVAL_SECONDS` (3600 in `vars`); raise it to wake the Worker less often.
+- **Rate limits.** The global limit lives in `wrangler.jsonc`. `REPORT_RATE_LIMIT_MAX` and `REPORT_RATE_LIMIT_WINDOW_MS` tune the report limit.
+- **Client IP** comes from `cf-connecting-ip`; limiter objects are named by an HMAC-SHA256 of it keyed with `DEVICE_TOKEN_SECRET` (label `limit:`), never by the address or a plain hash of it. The stored `requestHash` in `SubmissionRecord` is keyed the same way (label `request:`). Rotating the secret resets the limiter windows and makes older stored request hashes unmatchable.
+- **Fail closed.** A missing `GLOBAL_LIMITER` binding makes every route (including `/health`) answer `503 service_unavailable`; a missing `DEVICE_TOKEN_SECRET` does the same for `POST /v1/device` and `POST /v1/reports` only. Each refusal logs one `console.error` with no client data.

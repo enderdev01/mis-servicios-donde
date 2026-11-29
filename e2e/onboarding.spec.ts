@@ -49,7 +49,7 @@ test('walks a first visit through four illustrated steps', async ({ page }) => {
   await expect(onboarding.getByRole('button', { name: 'Activar ubicación' })).toBeVisible();
 
   await onboarding.getByRole('button', { name: 'Siguiente' }).click();
-  await expect(onboarding.locator('.onboarding-title')).toContainText('Reporta en dos toques');
+  await expect(onboarding.locator('.onboarding-title')).toContainText('Reporta en pocos toques');
   await expect(onboarding.locator('.onboarding-body')).toContainText('No hay servicio');
 
   await onboarding.getByRole('button', { name: 'Siguiente' }).click();
@@ -57,7 +57,7 @@ test('walks a first visit through four illustrated steps', async ({ page }) => {
   await expect(onboarding.locator('.onboarding-body')).toContainText('sin confirmar');
   await expect(onboarding.locator('.onboarding-body')).toContainText('tres vecinos distintos');
   await expect(onboarding.locator('.onboarding-body')).toContainText('cada hora');
-  await expect(onboarding.locator('.onboarding-body')).toContainText('zonas piloto');
+  await expect(onboarding.locator('.onboarding-body')).toContainText('distritos donde funciona el mapa');
 });
 
 test('fades between steps and still lands on every step with rapid clicks', async ({ page }) => {
@@ -91,14 +91,16 @@ test('reveals the new illustration only once it is decoded', async ({ page }) =>
   const onboarding = page.getByRole('region', { name: 'Introducción al mapa comunitario' });
   await expect(onboarding).toBeVisible();
 
-  // Every step illustration is fetched at open, so a move never has to wait on
-  // the network and the reused <img> is not left painting the previous bitmap.
-  await page.waitForFunction(() => {
-    const loaded = performance
-      .getEntriesByType('resource')
-      .filter((entry) => entry.name.includes('/onboarding/'));
-    return new Set(loaded.map((entry) => entry.name)).size >= 4;
-  });
+  // Only the shown illustration and the next one are fetched at open (the other
+  // two used to compete with the first one for bandwidth), so a move still never
+  // has to wait on the network and the reused <img> is not left painting the
+  // previous bitmap.
+  const requested = (): Promise<string[]> => page.evaluate(() => [...new Set(performance
+    .getEntriesByType('resource')
+    .map((entry) => entry.name)
+    .filter((name) => name.includes('/onboarding/'))
+    .map((name) => name.slice(name.lastIndexOf('/') + 1)))].sort());
+  await expect.poll(requested).toEqual(['1onboard.webp', '2onboard.webp']);
 
   await onboarding.getByRole('button', { name: 'Siguiente' }).click();
   await expect(onboarding.locator('.onboarding-progress')).toContainText('Paso 2 de 4');
@@ -109,6 +111,40 @@ test('reveals the new illustration only once it is decoded', async ({ page }) =>
   expect(image.src).toBe('/onboarding/2onboard.webp');
   expect(image.complete).toBe(true);
   expect(image.naturalWidth).toBeGreaterThan(0);
+  // Showing step 2 warms step 3, and still not step 4.
+  await expect.poll(requested).toEqual(['1onboard.webp', '2onboard.webp', '3onboard.webp']);
+});
+
+test('makes the page behind the first run inert and gives it back on close', async ({ page }) => {
+  await page.goto('/');
+
+  const onboarding = page.getByRole('region', { name: 'Introducción al mapa comunitario' });
+  await expect(onboarding).toBeVisible();
+
+  const inertState = (): Promise<boolean[]> => page.evaluate(() =>
+    ['.garden', '#identity', '#rail'].map((selector) => document.querySelector<HTMLElement>(selector)!.inert));
+  expect(await inertState(), 'map, identity and rail are out of the tab order while the layer is open').toEqual([true, true, true]);
+
+  // Tab never leaves the layer for the hidden controls: it cycles inside the
+  // card and then out to the browser chrome, never to the map or the form.
+  const outside = new Set<string>();
+  for (let press = 0; press < 12; press += 1) {
+    await page.keyboard.press('Tab');
+    outside.add(await page.evaluate(() => (document.activeElement?.closest('#onboarding') ? 'onboarding' : document.activeElement?.id || document.activeElement?.tagName || '')));
+  }
+  expect([...outside].filter((where) => where !== 'onboarding' && where !== 'BODY')).toEqual([]);
+  // A hidden control cannot take focus even by script, which is also what takes it out of the accessibility tree.
+  const canFocusSubmit = (): Promise<boolean> => page.evaluate(() => {
+    const submit = document.querySelector<HTMLElement>('#submit')!;
+    submit.focus();
+    return document.activeElement === submit;
+  });
+  expect(await canFocusSubmit()).toBe(false);
+
+  await onboarding.getByRole('button', { name: 'Omitir' }).click();
+  await expect(onboarding).toBeHidden();
+  expect(await inertState()).toEqual([false, false, false]);
+  expect(await canFocusSubmit()).toBe(true);
 });
 
 test('fades the surface out before entering the app', async ({ page }) => {
@@ -261,6 +297,7 @@ test('falls back to a usable map when location is denied', async ({ page }) => {
   // the card) was measured at 390x844, so the mobile contract is asserted there.
   await page.setViewportSize({ width: 390, height: 844 });
   const geo = await spyGeolocation(page, 'denied');
+  await page.route('**/v1/cells', (route) => route.fulfill({ json: [] }));
   await page.goto('/');
 
   const onboarding = page.getByRole('region', { name: 'Introducción al mapa comunitario' });
@@ -283,7 +320,7 @@ test('falls back to a usable map when location is denied', async ({ page }) => {
   await assertNoInternalScroll(page, 'the location step after a denial');
 
   // Denial never takes the map down: the aggregate still loads as text.
-  await expect(page.locator('#map-state')).toContainText('No hay cortes reportados en este momento.');
+  await expect(page.locator('#map-state')).toContainText('Nadie ha reportado cortes en los distritos con cobertura.');
 
   await onboarding.getByRole('button', { name: 'Siguiente' }).click();
   await expect(onboarding.locator('.onboarding-progress')).toContainText('Paso 3 de 4');
@@ -322,6 +359,7 @@ test('stays closed after completing every step', async ({ page }) => {
  * Both cadences below finish in exactly one tap per step.
  */
 test('finishes on the last tap when the steps are tapped faster than the fade', async ({ page }) => {
+  await page.route('**/v1/cells', (route) => route.fulfill({ json: [] }));
   await page.goto('/');
 
   const onboarding = page.getByRole('region', { name: 'Introducción al mapa comunitario' });
@@ -333,7 +371,7 @@ test('finishes on the last tap when the steps are tapped faster than the fade', 
   for (let tap = 0; tap < 4; tap += 1) await card.getByRole('button').last().click();
 
   await expect(onboarding).toBeHidden();
-  await expect(page.getByRole('status')).toContainText('No hay cortes reportados en este momento.');
+  await expect(page.getByRole('status')).toContainText('Nadie ha reportado cortes en los distritos con cobertura.');
   // Completion is what persisted, so the map is not re-covered on the next visit.
   await page.reload();
   await expect(page.getByRole('region', { name: 'Introducción al mapa comunitario' })).toBeHidden();
@@ -357,6 +395,7 @@ test('finishes when every tap lands in the same tick', async ({ page }) => {
 });
 
 test('closes with Escape and keeps the map useful after skipping', async ({ page }) => {
+  await page.route('**/v1/cells', (route) => route.fulfill({ json: [] }));
   await page.goto('/');
 
   const onboarding = page.getByRole('region', { name: 'Introducción al mapa comunitario' });
@@ -368,7 +407,7 @@ test('closes with Escape and keeps the map useful after skipping', async ({ page
   await expect(onboarding).toBeHidden();
   await expect(page.getByRole('heading', { name: '¿Es solo tu casa?' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enviar reporte' })).toBeVisible();
-  await expect(page.getByRole('status')).toContainText('No hay cortes reportados en este momento.');
+  await expect(page.getByRole('status')).toContainText('Nadie ha reportado cortes en los distritos con cobertura.');
 });
 
 /**
@@ -609,6 +648,7 @@ for (const [width, height] of [[1440, 900], [900, 844]] as const) {
 
   test(`keeps Escape and skip working on the ${width}x${height} desktop surface`, async ({ page }) => {
     await page.setViewportSize({ width, height });
+    await page.route('**/v1/cells', (route) => route.fulfill({ json: [] }));
     await page.goto('/');
 
     const onboarding = page.getByRole('region', { name: 'Introducción al mapa comunitario' });
@@ -618,7 +658,7 @@ for (const [width, height] of [[1440, 900], [900, 844]] as const) {
     await page.reload();
     await expect(onboarding).toBeHidden();
     // The map is usable right after the first visit ends.
-    await expect(page.getByRole('status')).toContainText('No hay cortes reportados en este momento.');
+    await expect(page.getByRole('status')).toContainText('Nadie ha reportado cortes en los distritos con cobertura.');
   });
 }
 

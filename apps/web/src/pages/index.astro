@@ -1,5 +1,12 @@
 ---
-import { siteNotice, unofficialNotice } from '../content.js';
+import '@fontsource-variable/nunito/wght.css';
+import '@fontsource/comfortaa/700.css';
+import nunitoLatin from '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url';
+import { approximateDistrictLabel, mapLabel, onboardingSteps, siteNotice, streetLookupNotice, unofficialNotice } from '../content.js';
+
+const origin = Astro.site?.origin;
+const title = 'Mis Servicios | Mapa comunitario de cortes';
+const description = 'Mapa comunitario de cortes de agua, luz e internet en Lima. Información generada por vecinos, no oficial.';
 ---
 
 <!doctype html>
@@ -8,34 +15,32 @@ import { siteNotice, unofficialNotice } from '../content.js';
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#EFF2EC" />
-    <meta name="description" content="Mapa comunitario de cortes de agua, luz e internet en Lima. Información generada por vecinos, no oficial." />
-    <title>Mis Servicios | Mapa comunitario de cortes</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Nunito:wght@400;600;800&display=swap" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_PE" />
+    <meta property="og:site_name" content="Mis Servicios" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {origin && <link rel="canonical" href={`${origin}/`} />}
+    {origin && <meta property="og:url" content={`${origin}/`} />}
+    {origin && <meta property="og:image" content={`${origin}/og-image.png`} />}
+    {origin && <meta property="og:image:width" content="1200" />}
+    {origin && <meta property="og:image:height" content="630" />}
+    {origin && <meta name="twitter:card" content="summary_large_image" />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preconnect" href="https://tile.openstreetmap.org" />
+    <link rel="preload" as="font" type="font/woff2" href={nunitoLatin} crossorigin />
+    <!-- First-visit LCP: the first onboarding slide is fetched from the HTML, not after the app bundle runs. -->
+    <link rel="preload" as="image" href={onboardingSteps[0]?.image} fetchpriority="high" />
   </head>
   <body>
     <!--
-      THESIS: A gravity-rain garden, not a status dashboard. Each service falls its
-      own way because that is physically true: water drains, current climbs, data
-      orbits and never lands. Refuses the dark ops-console grid this category ships.
-      OWN-WORLD: Dusk green-gray ground; cyan, amber and violet rains as the only
-      accents; dashed directional trajectories with arrowheads; rounded sans; the
-      legend plate is the one element always held level.
-      STORY: A neighbour in the dark asks "is it only my house?", reads the nearest
-      confirmed cut in seconds, and adds their own report.
-      FIRST VIEWPORT: Map full-bleed as the garden. Floating unofficial plate top.
-      Rail left on desktop, draggable sheet on mobile: question, level legend,
-      nearest cuts by distance, report action within thumb reach.
-      FORM: gravity-rain garden, candidate 6 of the dealt hand, seed key 092b6402.
-      FINISH: unreviewed and undocumented is unfinished; this build ends with the
-      finish review, the verdict, DESIGN.md, and every shipping raster carrying its
-      provenance.
+      Design authority: apps/web/DESIGN.md (daylight district map).
+      Product truth: PRODUCT.md.
     -->
-    <div class="garden">
-      <div id="outage-map" aria-label="Mapa de zonas con cortes confirmados. Los mismos cortes aparecen como texto en el panel."></div>
-    </div>
-
     <!--
       Identity: a permanent marker, not a standing plate. The two-line notice
       used to sit over the map on every viewport and buy its space out of the
@@ -59,11 +64,14 @@ import { siteNotice, unofficialNotice } from '../content.js';
           <path d="M12 11.2v4.8" />
           <path d="M12 7.9h.01" />
         </svg>
+        <span class="identity-name">Mis Servicios</span>
         <span>No oficial</span>
       </button>
       <header class="plate" id="site-identity" hidden>
         <p class="wordmark">Mis Servicios</p>
         <p class="unofficial" role="note">{siteNotice} {unofficialNotice}</p>
+        <p class="unofficial">{streetLookupNotice}</p>
+        <button type="button" class="plate-link" id="replay-intro">Ver cómo funciona</button>
       </header>
     </div>
 
@@ -75,23 +83,24 @@ import { siteNotice, unofficialNotice } from '../content.js';
       column (illustration, copy, navigation) and nothing inside it scrolls —
       the illustration yields height instead; desktop (>=56rem) composes the
       same parts into a two-column editorial spread. No dialog semantics are
-      taken; focus moves to the card on open and returns where it came from on
+      taken, but the page behind is `inert` while it is open; focus moves to the card on open and returns where it came from on
       close, and Escape closes it from anywhere. A successful location
       activation never completes the flow: it shows a success state on the
       location step, and only finishing step 4 persists completion.
     -->
     <div class="onboarding" id="onboarding" hidden role="region" aria-label="Introducción al mapa comunitario" tabindex="-1"></div>
 
-    <aside class="rail" id="rail" data-state="peek">
+    <main class="rail" id="rail" data-state="peek">
       <button type="button" class="grip" id="grip" aria-expanded="false" aria-controls="rail-body">
         <span class="grip-bar" aria-hidden="true"></span>
         <span class="grip-label" id="grip-label">Ver el panel</span>
       </button>
-      <p class="answer" id="answer">Buscando cortes confirmados…</p>
+      <p class="answer" id="answer" tabindex="-1">Buscando cortes confirmados…</p>
+      <noscript><p class="answer">Este mapa necesita JavaScript. Actívalo en tu navegador y recarga la página.</p></noscript>
 
       <div class="rail-body" id="rail-body">
         <h1>¿Es solo tu casa?</h1>
-        <p class="lede">Tres vecinos distintos tienen que reportar lo mismo para que un corte quede confirmado. Hasta entonces aparece como "sin confirmar".</p>
+        <p class="lede">Tres vecinos distintos tienen que reportar lo mismo para que un corte quede confirmado. Hasta entonces aparece como «sin confirmar».</p>
 
         <!--
           Mobile only: the sheet used to stack both panels into one scroll —
@@ -114,38 +123,44 @@ import { siteNotice, unofficialNotice } from '../content.js';
         -->
         <section class="panel" id="reports-panel" aria-labelledby="near-heading">
           <h2 id="near-heading">Cortes cerca tuyo</h2>
-          <ul id="map-legend" class="legend"></ul>
-          <div class="filters">
-            <label class="filter">
-              <span>Ver distrito</span>
-              <select id="district-filter" name="district">
-                <option value="all">Todos</option>
-              </select>
-            </label>
-            <label class="filter">
-              <span>Ver servicio</span>
-              <select id="service-filter" name="service">
-                <option value="all">Todos</option>
-                <option value="water">Agua</option>
-                <option value="electricity">Luz</option>
-                <option value="internet">Internet</option>
-              </select>
-            </label>
-            <label class="filter">
-              <span>Ver empresa</span>
-              <select id="provider-filter" name="provider">
-                <option value="all">Todas</option>
-              </select>
-            </label>
-          </div>
           <div id="map-state" role="status" aria-live="polite">No hay cortes confirmados en este momento.</div>
-          <ul id="cell-list" aria-label="Cortes confirmados por zona"></ul>
+          <ul id="cell-list" aria-label="Cortes reportados por área"></ul>
           <button type="button" class="locate" id="locate" hidden>Activar mi ubicación</button>
+          <ul id="map-legend" class="legend"></ul>
+          <ul id="map-legend-states" class="legend legend-states"></ul>
+          <details class="filters-box" id="filters-box">
+            <summary id="filters-summary">Filtrar (distrito, servicio, empresa)</summary>
+            <div class="filters">
+              <label class="filter">
+                <span>Ver distrito</span>
+                <select id="district-filter" name="district">
+                  <option value="all">Todos</option>
+                </select>
+                <small class="district-approx" id="district-approx" aria-hidden="true" hidden>{approximateDistrictLabel}</small>
+              </label>
+              <label class="filter">
+                <span>Ver servicio</span>
+                <select id="service-filter" name="service">
+                  <option value="all">Todos</option>
+                  <option value="water">Agua</option>
+                  <option value="electricity">Luz</option>
+                  <option value="internet">Internet</option>
+                </select>
+              </label>
+              <label class="filter">
+                <span>Ver empresa</span>
+                <select id="provider-filter" name="provider">
+                  <option value="all">Todas</option>
+                </select>
+              </label>
+            </div>
+          </details>
         </section>
 
         <section class="panel" id="report-panel" aria-labelledby="report-heading">
-          <h2 id="report-heading">Reportar un corte</h2>
-          <p class="fine">Al enviar el reporte, tu ubicación exacta se manda una sola vez: el servidor la convierte en una zona amplia y la descarta. No se guarda ni se muestra.</p>
+          <h2 id="report-heading" tabindex="-1">¿Se fue o volvió el servicio?</h2>
+          <p class="fine" id="coverage-note" hidden></p>
+          <p class="fine">Tu ubicación exacta se manda una sola vez: el servidor la convierte en una zona amplia y la descarta.</p>
           <form id="report-form" novalidate>
             <fieldset>
               <legend>¿Qué servicio?</legend>
@@ -164,43 +179,78 @@ import { siteNotice, unofficialNotice } from '../content.js';
               </div>
             </fieldset>
             <button type="submit" id="submit">Enviar reporte</button>
-            <p id="report-state" role="alert" aria-live="assertive"></p>
+            <p id="report-state" aria-live="polite" aria-atomic="true"></p>
           </form>
         </section>
       </div>
-    </aside>
+    </main>
 
-    <dialog id="thanks" aria-labelledby="thanks-title">
+    <!--
+      The map comes after the rail in the DOM: the panel is the accessible
+      equivalent of the map, so the keyboard reaches the answer first and the
+      map controls last. Both are fixed, so the visual order does not change.
+    -->
+    <div class="garden">
+      <div id="outage-map" role="region" aria-label={mapLabel}></div>
+    </div>
+
+    <dialog id="thanks" aria-labelledby="thanks-title" closedby="any">
       <h2 id="thanks-title">¡Gracias por tu reporte!</h2>
-      <p>Tu reporte ya está ayudando a tu comunidad. Aparecerá en el mapa como "sin confirmar" hasta que otros vecinos reporten lo mismo.</p>
+      <p id="thanks-text">Recibimos tu reporte. Aparecerá en el mapa como «sin confirmar» hasta que otros vecinos reporten lo mismo cerca de ti.</p>
       <button type="button" id="thanks-close">Entendido</button>
     </dialog>
 
-    <dialog id="cell-info" aria-labelledby="cell-info-title">
-      <h2 id="cell-info-title">Cortes en esta zona</h2>
+    <dialog id="cell-info" aria-labelledby="cell-info-title" closedby="any">
+      <h2 id="cell-info-title">Cortes en esta área</h2>
       <ul id="cell-info-list" class="cell-info-list"></ul>
       <div id="cell-info-streets" class="cell-info-streets" role="status" aria-live="polite" hidden></div>
-      <button type="button" id="cell-info-close">Cerrar</button>
+      <p class="dialog-notice">{siteNotice}</p>
+      <button type="button" id="cell-info-close" autofocus>Cerrar</button>
     </dialog>
 
+    <!-- Plain file in public/ (not a bundled script): Astro would inline it and the CSP forbids inline scripts. -->
+    <script is:inline src="/boot-watchdog.js" defer></script>
+
     <script>
-      import L from 'leaflet';
-      import 'leaflet/dist/leaflet.css';
+      // Leaflet and h3-js are loaded after the first paint (see `loadMapRuntime`):
+      // the onboarding, the rail and the report form never wait for them.
+      import type * as Leaflet from 'leaflet';
       import {
-        basemap, boundaryContains, boundsOf, cellCenter, cellContainsPosition, cellInZone, defaultCenter, defaultZoom, describeCell, formatDistance,
-        leadAnswer, loadingMessage, providerLabel, providerOptions, serviceStyles, sortByProximity, summarizeCells, toCellBlobs, toPublicCells, zoneBounds,
+        areaRows, basemap, boundsOf, cellContainsPosition, cellInZone, countAreas, dedupeRows, defaultCenter, defaultZoom, describeCell, formatDistance,
+        isH3Loaded, leadAnswer, loadH3, loadingMessage, positionCell, providerLabel, providerOptions, serviceStyles, soleProvider, sortByProximity, summarizeCells, toCellBlobs, toPublicCells, toZones, zoneAt, zoneBounds,
         type NearbyCell, type Provider, type PublicCell, type Service, type ZoneSummary,
       } from '../map.js';
       import { ONBOARDING_STORAGE_KEY, persistOnboardingStatus, shouldShowOnboarding } from '../onboarding.js';
-      import { onboardingSteps, locationSuccess, siteNotice, unofficialNotice } from '../content.js';
+      import {
+        cellInfoTitle, coverageList, emptyDistrictState, emptyMapState, mapControlLabels, onboardingSteps, locationSuccess, outsideCoverageAnswer, ownReportLabel, reportCopy, reportLocationError, reportRejection, siteNotice, thanksMessage, unofficialNotice,
+      } from '../content.js';
+      import { settleSheet, type SheetState } from '../sheet.js';
+      import { formatFreshness } from '../freshness.js';
+      import { startPolling } from '../polling.js';
+      import { createSubmissionIds, fetchWithDeadline, isTimeout } from '../request.js';
+      import { addOwnCell, createDeviceIdentity, createSafeStorage, readCells, readOwnCells, saveCells } from '../storage.js';
+
+      // Tells public/boot-watchdog.js (added on another branch) that the app script is running.
+      document.documentElement.dataset.appBooted = '1';
+
+      type LeafletModule = typeof Leaflet;
+      let L!: LeafletModule;
 
       const $ = <T extends Element>(selector: string): T | null => document.querySelector<T>(selector);
       const districtFilter = $<HTMLSelectElement>('#district-filter');
+      const districtApprox = $<HTMLElement>('#district-approx');
       const filter = $<HTMLSelectElement>('#service-filter');
       const providerFilter = $<HTMLSelectElement>('#provider-filter');
       const mapState = $<HTMLElement>('#map-state');
       const cellList = $<HTMLUListElement>('#cell-list');
       const legend = $<HTMLUListElement>('#map-legend');
+      const legendStates = $<HTMLUListElement>('#map-legend-states');
+      const filtersBox = $<HTMLDetailsElement>('#filters-box');
+      const filtersSummary = $<HTMLElement>('#filters-summary');
+      const coverageNote = $<HTMLElement>('#coverage-note');
+      const thanksText = $<HTMLElement>('#thanks-text');
+      const cellInfoTitleElement = $<HTMLElement>('#cell-info-title');
+      const replayIntro = $<HTMLButtonElement>('#replay-intro');
       const reportForm = $<HTMLFormElement>('#report-form');
       const reportState = $<HTMLElement>('#report-state');
       const locate = $<HTMLButtonElement>('#locate');
@@ -217,23 +267,33 @@ import { siteNotice, unofficialNotice } from '../content.js';
       const cellInfoStreets = $<HTMLElement>('#cell-info-streets');
       const cellInfoClose = $<HTMLButtonElement>('#cell-info-close');
       const providerFields = $<HTMLDivElement>('#provider-fields');
-      const deviceId = (() => {
-        const key = 'mis-servicios:device-id';
-        const existing = localStorage.getItem(key);
-        if (existing) return existing;
-        const fresh = crypto.randomUUID();
-        localStorage.setItem(key, fresh);
-        return fresh;
-      })();
+      const submit = $<HTMLButtonElement>('#submit');
+      const garden = $<HTMLElement>('.garden');
+      // A blocked localStorage must not take the app down: every access goes through this guard.
+      const storage = createSafeStorage();
+      // The server signs the device id; it is fetched when the visitor first reports, not on load.
+      const withDevice = createDeviceIdentity(storage, () => fetchWithDeadline('/v1/device', { method: 'POST' }));
+      // Per tab: the cells this visit reported, so the list and the map can say "Tu reporte".
+      const sessionStore = createSafeStorage(() => sessionStorage);
+      const submissionIds = createSubmissionIds();
 
-      let map: L.Map | undefined;
-      let cellLayer: L.LayerGroup | undefined;
+      let map: Leaflet.Map | undefined;
+      let cellLayer: Leaflet.LayerGroup | undefined;
       let origin: [number, number] | undefined;
-      let meMarker: L.Marker | undefined;
+      let meMarker: Leaflet.Marker | undefined;
       let zones: ZoneSummary[] = [];
       let myDistrictSlug: string | undefined;
+      /** The district filter shows the page's guess (from rough boxes), not a choice the visitor made. */
+      let districtAuto = false;
+      /** The visitor's position is known and sits outside every covered district. */
+      let outsideCoverage = false;
+      let sending = false;
       let painted: NearbyCell[] = [];
       let fetchedCells: PublicCell[] = [];
+      let loadFailed = false;
+      /** Client time of the last good `/v1/cells` response (or of the saved copy shown instead). */
+      let lastLoadedAt: number | undefined;
+      let streetLookup = 0;
 
       const icons: Record<Service, string> = {
         water: '<path d="M12 3.5c3.4 4 5.2 6.6 5.2 8.9a5.2 5.2 0 0 1-10.4 0c0-2.3 1.8-4.9 5.2-8.9Z"/>',
@@ -245,15 +305,17 @@ import { siteNotice, unofficialNotice } from '../content.js';
         return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[service]}</svg>`;
       }
 
+      const locateGlyph = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3"/></svg>';
+
       /** Always offered, not only after a denial: "where am I" is the second question. */
-      function addLocateControl(instance: L.Map): void {
+      function addLocateControl(instance: Leaflet.Map): void {
         const Locate = L.Control.extend({
           onAdd(): HTMLElement {
             const button = L.DomUtil.create('button', 'locate-control');
             button.type = 'button';
             button.title = 'Centrar en mi ubicación';
             button.setAttribute('aria-label', 'Centrar en mi ubicación');
-            button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3"/></svg>';
+            button.innerHTML = locateGlyph;
             L.DomEvent.on(button, 'click', (event) => { L.DomEvent.stop(event); centreOnMe(); });
             return button;
           },
@@ -270,14 +332,63 @@ import { siteNotice, unofficialNotice } from '../content.js';
       }
 
       function centreOnMe(): void {
-        if (origin && map) {
-          if (myDistrictSlug && districtFilter) districtFilter.value = myDistrictSlug;
+        if (origin) {
+          // The position can be known before the map has loaded: nothing to fly yet, and no new prompt.
+          if (!map) return;
+          if (myDistrictSlug && districtFilter) { districtFilter.value = myDistrictSlug; districtAuto = true; syncDistrictNote(); }
           // Re-centering is a personal action: fitting the whole district makes
           // the visitor's own position look remote again.
-          map.flyTo(origin, Math.max(map.getZoom(), 16), { animate: true, duration: .45 });
+          focusPoint(origin, Math.max(map.getZoom(), 16), true);
           return;
         }
         askPosition();
+      }
+
+      /** Room the panel over the map takes: the side rail from 56rem, the peeking sheet below it. */
+      function mapInset(): { paddingTopLeft: [number, number]; paddingBottomRight: [number, number] } {
+        if (matchMedia('(min-width: 56rem)').matches && rail) return { paddingTopLeft: [rail.offsetWidth + 48, 48], paddingBottomRight: [48, 48] };
+        return { paddingTopLeft: [24, 72], paddingBottomRight: [24, peekHeight() + 24] };
+      }
+
+      /** Visible part of the sheet in `peek`, in px: the `--peek` custom property (in rem) is the single source. */
+      function peekHeight(): number {
+        const root = getComputedStyle(document.documentElement);
+        return parseFloat(root.getPropertyValue('--peek')) * parseFloat(root.fontSize);
+      }
+
+      /** Puts a point in the middle of what is visible, not of the whole map element. */
+      function focusPoint(point: [number, number], zoom: number, fly = false): void {
+        if (!map) return;
+        const { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom] } = mapInset();
+        const target = map.unproject(map.project(point, zoom).subtract(L.point((left - right) / 2, (top - bottom) / 2)), zoom);
+        const animate = !prefersReducedMotion();
+        if (fly) map.flyTo(target, zoom, { animate, duration: .45 });
+        else map.setView(target, zoom, { animate });
+      }
+
+      /**
+       * Leaflet and h3-js arrive after the first paint. The list needs h3 (areas,
+       * distances), the map needs Leaflet; each one renders as soon as it is there.
+       */
+      async function loadMapRuntime(): Promise<void> {
+        try {
+          const [leaflet] = await Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]);
+          L = leaflet.default;
+          startMap();
+          render();
+          if (origin) centreOnMe();
+        } catch {
+          if (mapState && lastLoadedAt === undefined && !loadFailed) mapState.textContent = reportCopy.mapFailed;
+        }
+      }
+
+      async function loadH3Runtime(): Promise<void> {
+        try {
+          await loadH3();
+          render();
+        } catch {
+          if (mapState && !loadFailed) mapState.textContent = reportCopy.mapFailed;
+        }
       }
 
       /** A tile or WebGL failure must never take the textual panel down with it. */
@@ -285,12 +396,18 @@ import { siteNotice, unofficialNotice } from '../content.js';
         const host = $<HTMLElement>('#outage-map');
         if (!host) return;
         try {
-          map = L.map(host, { scrollWheelZoom: true, zoomControl: false, attributionControl: true })
+          map = L.map(host, { scrollWheelZoom: true, zoomControl: false, attributionControl: true, zoomAnimation: !prefersReducedMotion() })
             .setView(defaultCenter, defaultZoom);
-          L.control.zoom({ position: 'topright' }).addTo(map);
+          L.control.zoom({ position: 'topright', zoomInTitle: mapControlLabels.zoomIn, zoomOutTitle: mapControlLabels.zoomOut }).addTo(map);
+          // Only the tooltip of the "Leaflet" link is English; the link itself (a proper noun) and the flag stay.
+          map.attributionControl.setPrefix(String(map.attributionControl.options.prefix).replace('A JavaScript library for interactive maps', mapControlLabels.leafletTitle));
           addLocateControl(map);
           L.tileLayer(basemap.url, { attribution: basemap.attribution, maxZoom: basemap.maxZoom }).addTo(map);
           cellLayer = L.layerGroup().addTo(map);
+          // Past a city-wide view the glyphs shrink and pending ones step aside (see `.zoom-far`).
+          const markZoom = (): void => { if (map) map.getContainer().classList.toggle('zoom-far', map.getZoom() < 15); };
+          map.on('zoomend', markZoom);
+          markZoom();
         } catch { map = undefined; cellLayer = undefined; }
       }
 
@@ -299,10 +416,14 @@ import { siteNotice, unofficialNotice } from '../content.js';
         legend.replaceChildren();
         for (const [name, style] of Object.entries(serviceStyles) as [Service, typeof serviceStyles.water][]) {
           const item = document.createElement('li');
-          item.style.setProperty('--ink', style.fill);
+          item.style.setProperty('--ink', style.ink);
           item.innerHTML = `${icon(name)}<b>${style.label}</b>`;
           legend.append(item);
         }
+        // A second key on its own line: which service is one question, how sure we are is another.
+        // Decodes the firmness the map and the list both draw: solid is a quorum, dashed is one claim.
+        legendStates?.replaceChildren();
+        legendStates?.insertAdjacentHTML('beforeend', '<li class="legend-state"><span class="swatch" aria-hidden="true"></span>Confirmado</li><li class="legend-state"><span class="swatch dashed" aria-hidden="true"></span>Sin confirmar</li>');
       }
 
       function renderProviderFields(): void {
@@ -332,6 +453,7 @@ import { siteNotice, unofficialNotice } from '../content.js';
           }
           const retained = previous.get(service);
           if (retained && providerOptions[service].some((option) => option.id === retained)) select.value = retained;
+          else select.value = soleProvider(service) ?? '';
           label.append(text, select);
           providerFields.append(label);
         }
@@ -354,23 +476,49 @@ import { siteNotice, unofficialNotice } from '../content.js';
         painted = cells;
         if (!map || !cellLayer) return;
         cellLayer.clearLayers();
+        const own = readOwnCells(sessionStore);
+        // Two services in one place share a centre: one marker with the glyphs side by side, or one hides the other.
+        const glyphs = new Map<string, { centre: [number, number]; marks: { service: Service; confirmed: boolean }[] }>();
         for (const blob of toCellBlobs(cells)) {
           const style = serviceStyles[blob.service];
           // The API gives us the H3 cell, not the private report coordinate.
           // For the visitor's own cell, local positioning removes the visual
           // gap without transmitting or storing the precise location.
           const centre = origin && blob.h3Cells.length === 1 && cellContainsPosition(blob.h3Cells[0], origin) ? origin : blob.centre;
+          // Confidence is weight: a quorum is heavier and fuller than one dashed claim.
           const circle = L.circle(centre, {
             radius: blob.radiusMetres,
             color: style.stroke,
-            weight: blob.confirmed ? 2.5 : 2,
+            weight: blob.confirmed ? 3 : 2,
             dashArray: blob.confirmed ? undefined : '5 5',
             fillColor: style.fill,
-            fillOpacity: blob.confirmed ? .2 : .12,
-            className: 'cell',
+            fillOpacity: blob.confirmed ? .32 : .1,
+            className: blob.h3Cells.some((h3Cell) => own.has(h3Cell)) ? 'cell cell-mine' : 'cell',
           });
           circle.on('click', () => openCellInfo(blob.h3Cells, blob.service));
           circle.addTo(cellLayer);
+          const key = centre.map((value) => value.toFixed(5)).join(',');
+          const group = glyphs.get(key) ?? { centre, marks: [] };
+          group.marks.push({ service: blob.service, confirmed: blob.confirmed });
+          glyphs.set(key, group);
+        }
+        // Colour never carries the service alone: a drawn glyph sits at the centre.
+        // A marker, not a vector, so the overlay pane still counts only the areas.
+        for (const { centre, marks } of glyphs.values()) {
+          const glyph = L.marker(centre, {
+            icon: L.divIcon({
+              className: 'blob-glyph',
+              html: marks.map((mark) => `<span class="g ${mark.confirmed ? 'confirmed' : 'pending'}">${icon(mark.service)}</span>`).join(''),
+              iconSize: [24 * marks.length, 24],
+            }),
+            interactive: false,
+            keyboard: false,
+          }).addTo(cellLayer);
+          // Styled through the CSSOM: the CSP forbids inline style attributes in markup.
+          glyph.getElement()?.querySelectorAll<HTMLElement>('.g').forEach((element, index) => {
+            const style = serviceStyles[marks[index]?.service ?? 'water'];
+            element.style.setProperty('--glyph', style.ink);
+          });
         }
         markMe();
       }
@@ -386,19 +534,42 @@ import { siteNotice, unofficialNotice } from '../content.js';
       function showCellInfo(group: NearbyCell[], centre: [number, number], radiusMetres: number): void {
         if (!cellInfo || !cellInfoList || !cellInfoStreets) return;
         cellInfoList.replaceChildren();
-        for (const cell of group) {
+        if (cellInfoTitleElement) cellInfoTitleElement.textContent = cellInfoTitle(group.every((cell) => cell.confirmed));
+        // A merged area holds several cells: one row per service, company and state.
+        for (const cell of dedupeRows(group)) {
           const style = serviceStyles[cell.service];
           const item = document.createElement('li');
-          item.style.setProperty('--ink', style.fill);
-          const neighbours = `${cell.reports} vecino${cell.reports === 1 ? '' : 's'}`;
-          const state = cell.confirmed ? 'confirmado' : 'sin confirmar';
-          item.innerHTML = `${icon(cell.service)}<span>${style.label}<small>${providerLabel(cell.provider)}</small></span><em>${neighbours} · ${state}</em>`;
+          item.style.setProperty('--ink', style.ink);
+          item.innerHTML = `${icon(cell.service)}<span>${style.label}<small>${providerLabel(cell.provider)}</small></span><em>${cell.confirmed ? 'Confirmado' : 'Sin confirmar'}</em>`;
+          // Outside the covered districts a report would be refused, so none is offered.
+          if (!outsideCoverage) {
+            const actions = document.createElement('div');
+            actions.className = 'cell-info-actions';
+            const send = (status: 'outage' | 'restored') => () => {
+              cellInfo.close();
+              sendReport([cell.service], { [cell.service]: cell.provider }, status, true);
+            };
+            actions.append(stateButton('', 'También me pasa', send('outage')), stateButton('', 'Ya volvió aquí', send('restored')));
+            item.append(actions);
+          }
           cellInfoList.append(item);
+        }
+        // Street names inside a small radius would point at a lone reporter's block,
+        // so the lookup runs only when every cell here is confirmed.
+        const lookup = ++streetLookup;
+        if (!group.every((cell) => cell.confirmed)) {
+          cellInfoStreets.hidden = true;
+          cellInfoStreets.replaceChildren();
+          cellInfoStreets.removeAttribute('data-state');
+          cellInfo.showModal();
+          return;
         }
         cellInfoStreets.hidden = false;
         cellInfoStreets.dataset.state = 'loading';
         cellInfoStreets.textContent = 'Analizando las posibles calles…';
         void nearbyStreetNames(centre, radiusMetres).then((streets) => {
+          // A slower lookup from a dialog that was closed and replaced must not paint over this one.
+          if (lookup !== streetLookup) return;
           cellInfoStreets.removeAttribute('data-state');
           cellInfoStreets.replaceChildren();
           if (streets.length === 0) {
@@ -406,7 +577,7 @@ import { siteNotice, unofficialNotice } from '../content.js';
             return;
           }
           const title = document.createElement('strong');
-          title.textContent = 'Posibles calles afectadas';
+          title.textContent = 'Calles en esta área (aproximado)';
           const list = document.createElement('ul');
           for (const street of streets) {
             const item = document.createElement('li');
@@ -453,44 +624,157 @@ import { siteNotice, unofficialNotice } from '../content.js';
         } catch { return []; }
       }
 
-      function renderList(cells: NearbyCell[]): void {
-        if (answer) answer.textContent = leadAnswer(cells);
+      /** Sends the visitor to the report form: the Reportar tab on a phone, the form heading on desktop. */
+      function goToReport(): void {
+        if (railBody?.dataset.tabs === 'on') { setRail('open'); setRailTab(0); return; }
+        $<HTMLElement>('#report-heading')?.focus();
+      }
+
+      function stateButton(className: string, label: string, onClick: () => void): HTMLButtonElement {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = className;
+        button.textContent = label;
+        button.addEventListener('click', onClick);
+        return button;
+      }
+
+      /**
+       * `scoped` is the list before the district filter: when a district is empty it
+       * says how much is reported elsewhere instead of reading as "no outages anywhere".
+       */
+      function renderList(cells: NearbyCell[], scoped: NearbyCell[]): void {
         if (!cellList || !mapState) return;
         cellList.replaceChildren();
-        const confirmedCount = cells.filter((cell) => cell.confirmed).length;
-        const pendingCount = cells.length - confirmedCount;
-        mapState.textContent = summarizeCells(confirmedCount, pendingCount);
-        for (const cell of cells) {
-          const style = serviceStyles[cell.service];
+        mapState.removeAttribute('data-tone');
+        // With nothing reported at all there is nothing to narrow down.
+        if (filtersBox) filtersBox.hidden = fetchedCells.length === 0;
+        const own = readOwnCells(sessionStore);
+        const coverage = zones.map((zone) => zone.name);
+        const rows = areaRows(cells);
+        if (loadFailed && lastLoadedAt === undefined) {
+          // A failed load must never read as "no outages": say so, and offer the retry.
+          // Nothing was ever loaded, so there is nothing on screen that could be out of date.
+          if (answer) answer.textContent = reportCopy.loadFailed;
+          mapState.dataset.tone = 'error';
+          mapState.textContent = reportCopy.loadFailedState;
+          mapState.append(stateButton('retry', 'Reintentar', () => { void loadCells(); }));
+        } else {
+          if (answer) {
+            answer.textContent = outsideCoverage ? outsideCoverageAnswer : leadAnswer(cells);
+            // The next useful step is offered, not just named.
+            if (!origin && cells.length > 0) {
+              const locateButton = stateButton('answer-locate', '', () => askPosition());
+              locateButton.innerHTML = `${locateGlyph}<span>Ver lo más cerca de mí</span>`;
+              answer.append(locateButton);
+            }
+          }
+          const actions: HTMLButtonElement[] = [];
+          const elsewhere = currentDistrict() !== 'all' && cells.length === 0 ? areaRows(scoped).length : 0;
+          if (loadFailed) {
+            // The last good data stays on screen; only the message says it may be behind.
+            mapState.dataset.tone = 'error';
+            mapState.textContent = reportCopy.stale;
+            actions.push(stateButton('retry', 'Reintentar', () => { void loadCells(); }));
+          } else if (cells.length > 0) {
+            const { confirmed, pending } = countAreas(cells);
+            mapState.textContent = summarizeCells(confirmed, pending);
+          } else if (elsewhere > 0) {
+            const district = zones.find((zone) => zone.slug === currentDistrict())?.name ?? '';
+            mapState.textContent = emptyDistrictState(district, elsewhere);
+            actions.push(
+              stateButton('empty-cta', 'Ver todos los distritos', () => { if (districtFilter) districtFilter.value = 'all'; syncDistrictNote(); render(); }),
+              stateButton('empty-cta', 'Reportar un corte', goToReport),
+            );
+          } else if (fetchedCells.length > 0) {
+            mapState.textContent = summarizeCells(0, 0);
+          } else {
+            const district = zones.find((zone) => zone.slug === currentDistrict())?.name;
+            mapState.textContent = emptyMapState(district, outsideCoverage ? [] : coverage);
+            actions.push(stateButton('empty-cta', 'Reportar un corte', goToReport));
+          }
+          if (outsideCoverage && !loadFailed) mapState.append(` ${coverageList(coverage)}`);
+          if (lastLoadedAt !== undefined) {
+            const freshness = document.createElement('span');
+            freshness.dataset.freshness = '';
+            freshness.textContent = ` ${formatFreshness(lastLoadedAt, Date.now())}.`;
+            mapState.append(freshness);
+          }
+          mapState.append(...actions);
+        }
+        for (const row of rows) {
           const item = document.createElement('li');
-          item.style.setProperty('--ink', style.fill);
-          if (!cell.confirmed) item.classList.add('pending');
-          item.dataset.h3Cell = cell.h3Cell;
-          item.tabIndex = 0;
-          const distance = cell.metres === undefined ? '' : `<em>${formatDistance(cell.metres)}</em>`;
-          item.innerHTML = `${icon(cell.service)}<span>${describeCell(cell.service, cell.confirmed)} · ${providerLabel(cell.provider)}</span>${distance}`;
-          const open = () => {
-            const c = cellCenter(cell.h3Cell);
-            if (c && map) map.setView(c, Math.max(map.getZoom(), 15), { animate: true });
-            openCellInfo([cell.h3Cell]);
-          };
-          item.addEventListener('click', open);
-          item.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
+          item.style.setProperty('--ink', serviceStyles[row.service].ink);
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = row.confirmed ? 'cell-row' : 'cell-row pending';
+          const distance = row.metres === undefined ? '' : `<em>${formatDistance(row.metres)}</em>`;
+          const mine = !row.confirmed && row.h3Cells.some((h3Cell) => own.has(h3Cell));
+          button.innerHTML = `${icon(row.service)}<span>${mine ? ownReportLabel : describeCell(row.service, row.confirmed)}<small>${providerLabel(row.provider)}</small></span>${distance}`;
+          button.addEventListener('click', () => {
+            // On a phone the open sheet covers the map this tap is about to move.
+            if (railBody?.dataset.tabs === 'on') setRail('peek');
+            if (row.centre) focusPoint(row.centre, Math.max(map?.getZoom() ?? 0, 15));
+            openCellInfo(row.h3Cells, row.service);
+          });
+          item.append(button);
           cellList.append(item);
         }
+        updateFiltersSummary();
+      }
+
+      /** The closed filters still say what is selected, so a narrowed list never looks complete. */
+      function updateFiltersSummary(): void {
+        if (!filtersSummary) return;
+        const chosen = [districtFilter, filter, providerFilter]
+          .flatMap((select) => (select && select.value !== 'all' ? [select.selectedOptions[0]?.textContent ?? ''] : []));
+        filtersSummary.textContent = chosen.length > 0 ? `Filtrar (${chosen.join(' · ')})` : 'Filtrar (distrito, servicio, empresa)';
+      }
+
+      /** Outside every covered district a report would be refused: say so first and keep the form from sending. */
+      function updateCoverage(): void {
+        outsideCoverage = origin !== undefined && myDistrictSlug === undefined && zones.length > 0;
+        if (coverageNote) {
+          coverageNote.hidden = !outsideCoverage;
+          coverageNote.textContent = outsideCoverage ? `${outsideCoverageAnswer} ${coverageList(zones.map((zone) => zone.name))}` : '';
+        }
+        if (!submit) return;
+        submit.disabled = outsideCoverage || sending;
+        if (outsideCoverage) submit.setAttribute('aria-describedby', 'coverage-note');
+        else submit.removeAttribute('aria-describedby');
       }
 
       async function loadCells(silent = false): Promise<void> {
-        if (!filter || !mapState) return;
-        const suffix = filter.value === 'all' ? '' : `?service=${encodeURIComponent(filter.value)}`;
+        if (!mapState) return;
         if (!silent) mapState.textContent = loadingMessage;
-        let cells: PublicCell[] = [];
+        // Always the full list: the service filter narrows it in the browser, so a
+        // filter change never costs a round trip or a chance to fail.
+        const previous = JSON.stringify(fetchedCells);
+        const wasFailed = loadFailed;
         try {
-          const response = await fetch(`/v1/cells${suffix}`);
-          cells = response.ok ? toPublicCells(await response.json()) : [];
-        } catch { cells = []; }
-        fetchedCells = cells;
+          const response = await fetchWithDeadline('/v1/cells');
+          if (!response.ok) throw new Error('cells_unavailable');
+          fetchedCells = toPublicCells(await response.json());
+          loadFailed = false;
+          lastLoadedAt = Date.now();
+          saveCells(storage, fetchedCells, lastLoadedAt);
+        } catch {
+          loadFailed = true;
+          // Never wipe what the visitor already has. With nothing loaded yet, the
+          // last saved copy (if still fresh enough) beats an empty screen.
+          if (lastLoadedAt === undefined) {
+            const saved = readCells(storage, Date.now());
+            if (saved) { fetchedCells = saved.cells; lastLoadedAt = saved.at; }
+          }
+        }
+        // A quiet refresh with nothing new only moves the clock: rebuilding the list would drop keyboard focus.
+        if (silent && !loadFailed && !wasFailed && previous === JSON.stringify(fetchedCells)) { updateFreshness(); return; }
         render(!silent);
+      }
+
+      function updateFreshness(): void {
+        const label = mapState?.querySelector('[data-freshness]');
+        if (label && lastLoadedAt !== undefined) label.textContent = ` ${formatFreshness(lastLoadedAt, Date.now())}.`;
       }
 
       function currentDistrict(): string {
@@ -517,38 +801,58 @@ import { siteNotice, unofficialNotice } from '../content.js';
         if (zone) {
           const box = L.latLngBounds(zoneBounds(zone.boundary));
           if (origin && slug === myDistrictSlug) box.extend(origin);
-          map.fitBounds(box, { padding: [48, 48], maxZoom: 15 });
+          map.fitBounds(box, { ...mapInset(), maxZoom: 15, animate: !prefersReducedMotion() });
           return;
         }
         const bounds = boundsOf(toCellBlobs(painted));
         if (bounds) {
           const box = L.latLngBounds(bounds);
           if (origin) box.extend(origin);
-          map.fitBounds(box, { padding: [48, 48], maxZoom: 15 });
-        } else if (origin) map.setView(origin, 15);
+          map.fitBounds(box, { ...mapInset(), maxZoom: 15, animate: !prefersReducedMotion() });
+        } else if (origin) focusPoint(origin, 15);
+      }
+
+      function filterByService(cells: NearbyCell[]): NearbyCell[] {
+        const selected = filter?.value ?? 'all';
+        return selected === 'all' ? cells : cells.filter((cell) => cell.service === selected);
       }
 
       function render(center = true): void {
+        // Areas and distances need h3-js; until it arrives only an empty result can be drawn.
+        if (!isH3Loaded() && fetchedCells.length > 0) return;
         const ordered = sortByProximity(fetchedCells, origin);
-        const filtered = filterByProvider(filterByDistrict(ordered));
-        renderList(filtered);
+        const scoped = filterByProvider(filterByService(ordered));
+        const filtered = filterByDistrict(scoped);
+        renderList(filtered, scoped);
         renderCells(filtered);
         if (center) applyDistrict();
       }
 
       async function loadZones(): Promise<void> {
         try {
-          const response = await fetch('/v1/zones');
-          if (response.ok) zones = (await response.json()) as ZoneSummary[];
+          const response = await fetchWithDeadline('/v1/zones');
+          if (response.ok) zones = toZones(await response.json());
         } catch { zones = []; }
         populateDistrictFilter();
         const here = origin;
         if (here) {
-          myDistrictSlug = zones.find((zone) => boundaryContains(zone.boundary, here[0], here[1]))?.slug;
-          if (myDistrictSlug && districtFilter && districtFilter.value === 'all') districtFilter.value = myDistrictSlug;
-          render(false);
-          centreOnMe();
+          myDistrictSlug = zoneAt(zones, here[0], here[1])?.slug;
+          if (myDistrictSlug && districtFilter && districtFilter.value === 'all') { districtFilter.value = myDistrictSlug; districtAuto = true; }
         }
+        syncDistrictNote();
+        updateCoverage();
+        // The district names belong in the empty state, but never before the first answer: that would read as "nothing reported".
+        if (here || lastLoadedAt !== undefined) render(false);
+        if (here) centreOnMe();
+      }
+
+      /** «Distrito aproximado» shows only while the selected district is the page's own pick. */
+      function syncDistrictNote(): void {
+        if (!districtApprox || !districtFilter) return;
+        districtApprox.hidden = !(districtAuto && myDistrictSlug !== undefined && districtFilter.value === myDistrictSlug);
+        // Described, not named: the select keeps «Ver distrito» as its accessible name.
+        if (districtApprox.hidden) districtFilter.removeAttribute('aria-describedby');
+        else districtFilter.setAttribute('aria-describedby', 'district-approx');
       }
 
       function populateDistrictFilter(): void {
@@ -580,11 +884,15 @@ import { siteNotice, unofficialNotice } from '../content.js';
         navigator.geolocation.getCurrentPosition(
           (position) => {
             origin = [position.coords.latitude, position.coords.longitude];
-            myDistrictSlug = zones.find((zone) => boundaryContains(zone.boundary, position.coords.latitude, position.coords.longitude))?.slug;
-            if (myDistrictSlug && districtFilter) districtFilter.value = myDistrictSlug;
+            myDistrictSlug = zoneAt(zones, position.coords.latitude, position.coords.longitude)?.slug;
+            if (myDistrictSlug && districtFilter) { districtFilter.value = myDistrictSlug; districtAuto = true; }
+            syncDistrictNote();
+            updateCoverage();
             locate?.setAttribute('hidden', '');
             locate?.removeAttribute('data-busy');
             onSuccess?.();
+            // Distances change with the new position even when the data did not.
+            render(false);
             void loadCells(true).then(centreOnMe);
           },
           () => { locate?.removeAttribute('data-busy'); locate?.removeAttribute('hidden'); onError?.(); },
@@ -592,8 +900,19 @@ import { siteNotice, unofficialNotice } from '../content.js';
         );
       }
 
+      // The same 56rem boundary the stylesheet uses for the bottom sheet versus the side rail.
+      const narrow = matchMedia('(max-width: 55.99rem)');
+
+      /** In "peek" the body is off screen: out of the tab order and the accessibility tree until the sheet opens. */
+      function syncRailInert(): void {
+        if (!railBody) return;
+        railBody.inert = narrow.matches && rail?.getAttribute('data-state') === 'peek';
+        if (railBody.inert && railBody.contains(document.activeElement)) grip?.focus({ preventScroll: true });
+      }
+
       function setRail(state: 'peek' | 'open'): void {
         rail?.setAttribute('data-state', state);
+        syncRailInert();
         grip?.setAttribute('aria-expanded', state === 'open' ? 'true' : 'false');
         if (gripLabel) gripLabel.textContent = state === 'open' ? 'Ocultar el panel' : 'Ver el panel';
       }
@@ -696,12 +1015,58 @@ import { siteNotice, unofficialNotice } from '../content.js';
             railTabButtons[next]?.focus();
           });
         });
-        // The same 56rem boundary the stylesheet uses. Keeping it in one
-        // `matchMedia` means a rotation or a resized window moves the ARIA and
-        // the layout together instead of leaving one of them behind.
-        const narrow = matchMedia('(max-width: 55.99rem)');
+        // Keeping the 56rem boundary in one `matchMedia` (`narrow`) means a
+        // rotation or a resized window moves the ARIA and the layout together
+        // instead of leaving one of them behind.
         applyRailTabs(narrow.matches);
-        narrow.addEventListener('change', (event) => applyRailTabs(event.matches));
+        syncRailInert();
+        narrow.addEventListener('change', (event) => { applyRailTabs(event.matches); syncRailInert(); });
+      }
+
+      /*
+       * The handle promises a drag, so it drags: the sheet follows the pointer,
+       * then settles on peek or open by distance (40% of the travel) or by
+       * flick speed. Click and keyboard keep toggling through the same button.
+       * The handle has `touch-action: none` so the browser does not claim the
+       * gesture. Reduced motion only drops the settling transition: following
+       * the finger is the visitor's own movement, not decoration.
+       */
+      function watchGripDrag(): void {
+        if (!grip || !rail) return;
+        let drag: { startY: number; startAt: number; from: number; travel: number; moved: boolean } | undefined;
+        let dragged = false;
+        grip.addEventListener('pointerdown', (event) => {
+          if (!narrow.matches || !event.isPrimary || event.button !== 0) return;
+          const travel = Math.max(rail.offsetHeight - peekHeight(), 0);
+          drag = { startY: event.clientY, startAt: event.timeStamp, from: rail.dataset.state === 'open' ? 0 : travel, travel, moved: false };
+          dragged = false;
+          grip.setPointerCapture(event.pointerId);
+        });
+        grip.addEventListener('pointermove', (event) => {
+          if (!drag) return;
+          const dy = event.clientY - drag.startY;
+          if (!drag.moved && Math.abs(dy) < 6) return; // a tap, not a drag
+          drag.moved = true;
+          rail.style.transition = 'none';
+          rail.style.transform = `translateY(${Math.min(Math.max(drag.from + dy, 0), drag.travel)}px)`;
+        });
+        const end = (event: PointerEvent, cancelled: boolean): void => {
+          if (!drag) return;
+          const { startY, startAt, from, travel, moved } = drag;
+          drag = undefined;
+          if (!moved) return;
+          // The click that follows a drag must not toggle the sheet again.
+          dragged = true;
+          window.setTimeout(() => { dragged = false; });
+          const origin: SheetState = from === 0 ? 'open' : 'peek';
+          setRail(cancelled ? origin : settleSheet(event.clientY - startY, event.timeStamp - startAt, travel, origin));
+          // Handing the inline position back lets the CSS transition carry the sheet from where the finger left it.
+          rail.style.removeProperty('transform');
+          rail.style.removeProperty('transition');
+        };
+        grip.addEventListener('pointerup', (event) => end(event, false));
+        grip.addEventListener('pointercancel', (event) => end(event, true));
+        grip.addEventListener('click', (event) => { if (dragged) event.stopImmediatePropagation(); }, true);
       }
 
       /*
@@ -717,7 +1082,7 @@ import { siteNotice, unofficialNotice } from '../content.js';
       function updateNoticeClearance(): void {
         if (!identity) return;
         const identityRect = identity.getBoundingClientRect();
-        const controlStrip = 66; // 34px locate control + 10px inset + breathing room
+        const controlStrip = 72; // 44px locate control + 10px inset + breathing room
         if (identityRect.right + controlStrip >= window.innerWidth) {
           const clearance = identityRect.height + 20; // .75rem offset + .5rem gap
           document.documentElement.style.setProperty('--notice-clearance', `${Math.ceil(clearance)}px`);
@@ -879,7 +1244,7 @@ import { siteNotice, unofficialNotice } from '../content.js';
         const activate = onboardingParts.activate;
         activate.type = 'button';
         activate.className = 'onboarding-activate';
-        activate.textContent = 'Activar ubicación';
+        activate.innerHTML = `${locateGlyph}Activar ubicación`;
         const legal = onboardingParts.legal;
         legal.className = 'onboarding-legal';
         legal.textContent = `${siteNotice} ${unofficialNotice}`;
@@ -960,29 +1325,26 @@ import { siteNotice, unofficialNotice } from '../content.js';
       const waitForFade = (): Promise<void> =>
         new Promise((resolve) => window.setTimeout(resolve, ONBOARDING_FADE_MS));
       /**
-       * Decoded-image cache shared by the eager preload and every step swap.
+       * Decoded-image cache shared by the next-step warm-up and every step swap.
        * Awaiting the same URL twice is free, and it lets a move hold the
        * transparent slide until the next illustration is ready — without it the
        * reused <img> keeps painting the previous bitmap while the new file is
        * still in flight, which reads as the old image lingering after the fade.
        */
       const onboardingImageLoads = new Map<string, Promise<void>>();
-      function loadOnboardingImage(src: string): Promise<void> {
+      function loadOnboardingImage(src: string, priority: 'high' | 'low' = 'high'): Promise<void> {
         const cached = onboardingImageLoads.get(src);
         if (cached) return cached;
         const pending = new Promise<void>((resolve) => {
           const probe = new Image();
           probe.decoding = 'async';
+          probe.fetchPriority = priority;
           probe.addEventListener('load', () => resolve(), { once: true });
           probe.addEventListener('error', () => resolve(), { once: true });
           probe.src = src;
         });
         onboardingImageLoads.set(src, pending);
         return pending;
-      }
-      /** Warms the cache for every step at open, so swaps have nothing to wait for. */
-      function preloadOnboardingImages(): void {
-        for (const step of onboardingSteps) void loadOnboardingImage(step.image);
       }
 
       function moveOnboarding(delta: number): void {
@@ -1053,6 +1415,14 @@ import { siteNotice, unofficialNotice } from '../content.js';
           return dot;
         }));
         onboardingParts.title.focus({ preventScroll: true });
+        // Only the next illustration is fetched, at low priority: the shown one (and the head preload) go first.
+        const upcoming = onboardingSteps[onboardingIndex + 1];
+        if (upcoming) void loadOnboardingImage(upcoming.image, 'low');
+      }
+
+      /** The layer already covers the page; `inert` also takes the page out of the tab order and the accessibility tree (not a focus trap). */
+      function setBackgroundInert(on: boolean): void {
+        for (const element of [garden, identity, rail]) if (element) element.inert = on;
       }
 
       function closeOnboarding(status: 'completed' | 'skipped'): void {
@@ -1070,7 +1440,11 @@ import { siteNotice, unofficialNotice } from '../content.js';
           onboardingMoveQueue.length = 0;
           onboardingClosing = false;
           onboardingLocationShown = false;
-          onboardingFocusReturn?.focus({ preventScroll: true });
+          // Back in the tab order and the accessibility tree before focus returns to them.
+          setBackgroundInert(false);
+          // Body held focus at open: land on the answer line so the visitor restarts inside the page, not above it.
+          const focusTarget = onboardingFocusReturn && onboardingFocusReturn !== document.body ? onboardingFocusReturn : answer;
+          focusTarget?.focus({ preventScroll: true });
           onboardingFocusReturn = null;
         };
         // Entering the app is a fade too: the last step (or a skip) dissolves
@@ -1082,27 +1456,28 @@ import { siteNotice, unofficialNotice } from '../content.js';
         window.setTimeout(finish, ONBOARDING_FADE_MS);
       }
 
-      function startOnboarding(): void {
-        if (!onboarding) return;
+      /** `force` replays the steps for a returning visitor; closing still persists as usual. */
+      function startOnboarding(force = false): void {
+        if (!onboarding || !onboarding.hidden) return;
         let stored: string | null = null;
         try { stored = localStorage.getItem(ONBOARDING_STORAGE_KEY); } catch { stored = null; }
-        if (!shouldShowOnboarding(stored)) return;
+        if (!force && !shouldShowOnboarding(stored)) return;
         buildOnboarding();
-        preloadOnboardingImages();
         onboardingFocusReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         onboarding.hidden = false;
+        setBackgroundInert(true);
         onboarding.focus({ preventScroll: true });
         renderOnboardingStep();
         document.addEventListener('keydown', onboardingEscape);
       }
 
-      startMap();
       renderLegend();
       populateProviderFilter();
       renderProviderFields();
       watchNoticeClearance();
       watchIdentityPanel();
       watchRailTabs();
+      watchGripDrag();
 
       /*
        * Input modality gates the presentational focus ring: the onboarding's
@@ -1120,46 +1495,147 @@ import { siteNotice, unofficialNotice } from '../content.js';
 
       grip?.addEventListener('click', () => setRail(rail?.getAttribute('data-state') === 'open' ? 'peek' : 'open'));
       locate?.addEventListener('click', () => askPosition());
-      filter?.addEventListener('change', () => { populateProviderFilter(); void loadCells(); });
+      replayIntro?.addEventListener('click', () => { setIdentityExpanded(false); startOnboarding(true); });
+      // Filters are rarely needed with a handful of areas: closed on a phone, open on the side rail.
+      if (filtersBox) {
+        const wideRail = matchMedia('(min-width: 56rem)');
+        const syncFilters = (): void => { filtersBox.open = wideRail.matches; };
+        syncFilters();
+        wideRail.addEventListener('change', syncFilters);
+      }
+      filter?.addEventListener('change', () => { populateProviderFilter(); render(); });
       providerFilter?.addEventListener('change', () => render());
-      districtFilter?.addEventListener('change', () => render());
+      districtFilter?.addEventListener('change', () => { districtAuto = false; syncDistrictNote(); render(); });
       reportForm?.querySelectorAll<HTMLInputElement>('input[name="services"]').forEach((input) => input.addEventListener('change', renderProviderFields));
       void loadZones();
       void loadCells();
       startOnboarding();
+      void loadH3Runtime();
+      void loadMapRuntime();
+      // The list refreshes itself while the tab is visible; coming back online retries at once.
+      startPolling(() => loadCells(true));
+      window.addEventListener('online', () => { void loadCells(true); });
 
       reportForm?.addEventListener('submit', (event) => {
         event.preventDefault();
-        if (!reportForm || !reportState) return;
+        if (!reportForm || !reportState || !submit || submit.disabled) return;
         const services = Array.from(reportForm.querySelectorAll<HTMLInputElement>('input[name="services"]:checked')).map((input) => input.value as Service);
-        if (services.length === 0) { reportState.dataset.tone = 'warn'; reportState.textContent = 'Elige al menos un servicio afectado.'; return; }
+        if (services.length === 0) {
+          reportState.dataset.tone = 'warn';
+          reportState.textContent = 'Elige al menos un servicio afectado.';
+          // The group is described by the message, as the company selects are (aria-invalid is not allowed on a group).
+          reportForm.querySelector('fieldset')?.setAttribute('aria-describedby', 'report-state');
+          reportForm.querySelector<HTMLInputElement>('input[name="services"]')?.focus();
+          return;
+        }
+        const providerSelects = services.flatMap((service) => reportForm.querySelector<HTMLSelectElement>(`select[data-service-provider="${service}"]`) ?? []);
         const providers = Object.fromEntries(services.map((service) => [service, reportForm.querySelector<HTMLSelectElement>(`select[data-service-provider="${service}"]`)?.value ?? '']));
-        if (Object.values(providers).some((provider) => !provider)) { reportState.dataset.tone = 'warn'; reportState.textContent = 'Selecciona la empresa de cada servicio.'; return; }
-        if (!navigator.geolocation) { reportState.dataset.tone = 'error'; reportState.textContent = 'No podemos obtener tu ubicación. Prueba desde un navegador que permita el acceso.'; return; }
-        reportState.dataset.tone = 'info';
-        reportState.textContent = 'Solicitando tu ubicación…';
-        navigator.geolocation.getCurrentPosition(async (position) => {
-          const status = reportForm.querySelector<HTMLInputElement>('input[name="status"]:checked')?.value;
-          const response = await fetch('/v1/reports', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ submissionId: crypto.randomUUID(), deviceId, services, providers, status, latitude: position.coords.latitude, longitude: position.coords.longitude }),
-          });
-          if (response.ok) {
-            reportState.dataset.tone = 'success';
-            reportState.textContent = '';
-            reportForm.reset();
-            renderProviderFields();
-            thanks?.showModal();
-            void loadCells(true);
-          } else if (response.status === 409) {
-            reportState.dataset.tone = 'warn';
-            reportState.textContent = 'Ya reportaste este corte hace poco. Un reporte por dispositivo alcanza.';
-          } else {
-            reportState.dataset.tone = 'error';
-            reportState.textContent = 'No pudimos enviar tu reporte ahora. Vuelve a intentarlo más tarde.';
+        const missing = providerSelects.filter((select) => !select.value);
+        if (missing.length > 0) {
+          for (const select of missing) {
+            select.setAttribute('aria-invalid', 'true');
+            select.setAttribute('aria-describedby', 'report-state');
           }
-        }, () => { reportState.dataset.tone = 'error'; reportState.textContent = 'Necesitamos tu ubicación para agrupar el reporte en una zona amplia.'; });
+          reportState.dataset.tone = 'warn';
+          reportState.textContent = 'Selecciona la empresa de cada servicio.';
+          missing[0]?.focus();
+          return;
+        }
+        sendReport(services, providers, reportForm.querySelector<HTMLInputElement>('input[name="status"]:checked')?.value);
+      });
+
+      /**
+       * The one path that sends a report: the form and the area dialog both end here,
+       * with the position asked the same way. `quick` (from the dialog) has no form
+       * on screen, so a failure brings the visitor to the message.
+       */
+      function sendReport(services: Service[], providers: Record<string, string>, status: string | undefined, quick = false): void {
+        if (!reportForm || !reportState || !submit || sending || outsideCoverage) return;
+        const say = (tone: string, text: string): void => {
+          reportState.dataset.tone = tone;
+          reportState.textContent = text;
+          if (quick && (tone === 'error' || tone === 'warn')) goToReport();
+        };
+        if (!navigator.geolocation) { say('error', 'No podemos obtener tu ubicación. Prueba desde un navegador que permita el acceso.'); return; }
+        // Interim states ("asking for the location", "sending") live on the button: a live region would interrupt the reader with each one.
+        reportState.textContent = '';
+        submit.textContent = 'Solicitando ubicación…';
+        navigator.geolocation.getCurrentPosition(async (position) => {
+          if (sending) return;
+          sending = true;
+          submit.disabled = true;
+          submit.textContent = 'Enviando…';
+          try {
+            // A retry after a lost response reuses the id, so the server can recognise it as the same report.
+            const submissionId = submissionIds.idFor(JSON.stringify({ services, providers, status }));
+            const response = await withDevice((deviceId) => fetchWithDeadline('/v1/reports', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ submissionId, deviceId, services, providers, status, latitude: position.coords.latitude, longitude: position.coords.longitude }),
+            }));
+            // Any HTTP answer settles this report: the next one is a new submission.
+            submissionIds.settle();
+            if (response.ok) {
+              reportState.dataset.tone = 'success';
+              reportState.textContent = '';
+              if (!quick) { reportForm.reset(); renderProviderFields(); }
+              showReportLanding([position.coords.latitude, position.coords.longitude], status);
+            } else if (response.status === 409) {
+              say('warn', 'Ya enviaste este reporte hace menos de una hora. Podrás repetirlo más tarde.');
+            } else {
+              const body = await response.json().catch(() => undefined) as { code?: unknown; retryAfterSeconds?: unknown } | undefined;
+              say('error', reportRejection(typeof body?.code === 'string' ? body.code : undefined, typeof body?.retryAfterSeconds === 'number' ? body.retryAfterSeconds : undefined));
+            }
+          } catch (error) {
+            say('error', isTimeout(error) ? reportCopy.timeout : 'No pudimos enviar tu reporte. Revisa tu conexión e inténtalo de nuevo.');
+          } finally {
+            sending = false;
+            submit.textContent = 'Enviar reporte';
+            updateCoverage();
+          }
+        }, (error) => {
+          submit.textContent = 'Enviar reporte';
+          say('error', reportLocationError(error.code));
+        }, { timeout: 10_000, maximumAge: 60_000 });
+      }
+
+      /**
+       * The reward for reporting is seeing it land. The position the browser just
+       * shared stays here (never stored), so the map can show the visitor, put the
+       * new area in view once the thank-you closes, and mark it as theirs.
+       */
+      function showReportLanding(here: [number, number], status: string | undefined): void {
+        origin = here;
+        myDistrictSlug = zoneAt(zones, here[0], here[1])?.slug;
+        if (myDistrictSlug && districtFilter) { districtFilter.value = myDistrictSlug; districtAuto = true; }
+        syncDistrictNote();
+        if (status === 'outage' && isH3Loaded()) {
+          try { addOwnCell(sessionStore, positionCell(here, fetchedCells[0]?.h3Cell)); } catch { /* the area is simply not marked as theirs */ }
+        }
+        updateCoverage();
+        render(false);
+        void loadCells(true);
+        if (thanksText) thanksText.textContent = thanksMessage(status);
+        thanks?.addEventListener('close', () => { setRail('peek'); centreOnMe(); }, { once: true });
+        thanks?.showModal();
+      }
+
+      reportForm?.querySelectorAll<HTMLInputElement>('input[name="services"]').forEach((input) => input.addEventListener('change', () => reportForm?.querySelector('fieldset')?.removeAttribute('aria-describedby')));
+      // The button that had focus is disabled while sending, so the dialog cannot hand focus back to it: land on the answer line, which names the new report.
+      thanks?.addEventListener('close', () => answer?.focus({ preventScroll: true }));
+      // `closedby="any"` is not everywhere yet (Safari): where it is missing, a click on the backdrop closes the dialogs by hand.
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        for (const dialog of [thanks, cellInfo]) {
+          dialog?.addEventListener('click', (event) => {
+            const box = dialog.getBoundingClientRect();
+            const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+            if (event.target === dialog && outside) dialog.close();
+          });
+        }
+      }
+      // A chosen company clears its own error mark.
+      providerFields?.addEventListener('change', (event) => {
+        if (event.target instanceof HTMLSelectElement) { event.target.removeAttribute('aria-invalid'); event.target.removeAttribute('aria-describedby'); }
       });
       thanksClose?.addEventListener('click', () => thanks?.close());
       cellInfoClose?.addEventListener('click', () => cellInfo?.close());
@@ -1167,14 +1643,25 @@ import { siteNotice, unofficialNotice } from '../content.js';
 
     <style is:global>
       :root {
+        /* Visible part of the mobile sheet in `peek`: the rail transform, the attribution offset and `peekHeight()` all read it. In rem. */
+        --peek: 8.2rem;
         --ground: #EFF2EC;
         --surface: #FBFCF9;
         --ink: #16201A;
         --muted: #54655B;
         --line: #D3DCD3;
+        /* Borders that delimit a control: >= 3:1 on white, surface and ground (WCAG 1.4.11). `--line` stays for decorative separators. */
+        --control-line: #7C8C82;
         --agua: #0A6C9C;
         --luz: #8A5A00;
         --net: #68399F;
+        /* Shape scale: pills stay 99px. */
+        --r-sm: 8px;
+        --r-md: 12px;
+        --r-lg: 16px;
+        --r-sheet: 20px;
+        --shadow-float: 0 4px 14px rgb(22 32 26 / .14);
+        --shadow-modal: 0 24px 60px rgb(22 32 26 / .3);
         color-scheme: light;
       }
 
@@ -1186,14 +1673,15 @@ import { siteNotice, unofficialNotice } from '../content.js';
         margin: 0;
         background: var(--ground);
         color: var(--ink);
-        font-family: Nunito, ui-rounded, system-ui, sans-serif;
+        font-family: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+        font-size-adjust: from-font;
         overflow: hidden;
         -webkit-tap-highlight-color: transparent;
       }
 
       ::selection { background: #BFE4F6; color: var(--ink); }
 
-      :focus-visible { outline: 2px solid var(--agua); outline-offset: 3px; border-radius: 4px; }
+      :focus-visible { outline: 2px solid var(--agua); outline-offset: 3px; }
 
       * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
       *::-webkit-scrollbar { width: 8px; }
@@ -1218,40 +1706,66 @@ import { siteNotice, unofficialNotice } from '../content.js';
        * measures the panel and publishes `--notice-clearance` to drop the
        * controls below it. Both stay visible at once; neither is weakened.
        */
-      .leaflet-top { top: var(--notice-clearance, .625rem); }
-      .cell { filter: drop-shadow(0 1px 5px rgb(22 32 26 / .28)); }
+      /* Scoped under .leaflet-container so these beat leaflet.css whichever stylesheet loads last. */
+      .leaflet-container .leaflet-top { top: var(--notice-clearance, .625rem); }
+      /* One shadow on the whole overlay pane, not one filter per drawn area. */
+      .leaflet-overlay-pane { filter: drop-shadow(0 1px 5px rgb(22 32 26 / .28)); }
+      /* "Tu reporte": a dark ring around the area this visit reported. A halo, not a second path: the overlay pane counts areas. The pane already carries the shadow. */
+      .cell.cell-mine { filter: drop-shadow(0 0 1px var(--ink)) drop-shadow(0 0 1px var(--ink)); }
 
-      .leaflet-control-zoom a,
+      /* Opaque surfaces: a backdrop blur over the tiles recomposes on every pan and zoom frame. */
+      .leaflet-container .leaflet-control-zoom a,
       .locate-control,
-      .leaflet-control-attribution {
-        background: rgb(251 252 249 / .93); color: var(--ink); border-color: var(--line);
-        backdrop-filter: blur(6px);
+      .leaflet-container .leaflet-control-attribution {
+        background: var(--surface); color: var(--ink); border-color: var(--control-line);
       }
-      .leaflet-control-attribution { color: var(--muted); }
-      .leaflet-control-attribution a { color: var(--agua); }
+      .leaflet-container .leaflet-control-attribution { color: var(--muted); }
+      .leaflet-container .leaflet-control-attribution a { color: var(--agua); }
+      /* Touch targets: the zoom pair is 40px, the locate control 44px so it lines up with the bordered bar. */
+      .leaflet-container.leaflet-touch .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
       .locate-control {
-        display: grid; place-items: center; width: 34px; height: 34px; margin-top: .5rem;
-        border: 2px solid rgb(22 32 26 / .18); border-radius: 6px; cursor: pointer; color: var(--ink);
+        display: grid; place-items: center; width: 44px; height: 44px; margin-top: .5rem;
+        border: 2px solid var(--control-line); border-radius: var(--r-sm); cursor: pointer; color: var(--ink);
         box-shadow: 0 1px 5px rgb(22 32 26 / .28);
       }
-      .locate-control:hover { background: #fff; color: var(--agua); }
       .locate-control svg { width: 19px; height: 19px; }
-      .leaflet-tooltip {
+      /* Scoped under .leaflet-container like the rules above, so it beats leaflet.css whichever sheet loads last. */
+      .leaflet-container .leaflet-tooltip {
         background: var(--surface); color: var(--ink); border: 1px solid var(--line);
-        border-radius: 8px; box-shadow: 0 4px 14px rgb(22 32 26 / .18); font-weight: 700;
+        border-radius: var(--r-sm); box-shadow: var(--shadow-float); font-weight: 700;
       }
+
+      /* A drawn glyph at each area's centre, so the service is never colour alone. */
+      .blob-glyph { display: flex; align-items: center; justify-content: center; }
+      .blob-glyph .g {
+        display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 99px;
+        background: var(--surface); color: var(--glyph, var(--ink)); box-shadow: 0 1px 4px rgb(22 32 26 / .3);
+      }
+      /* A confirmed area gets the filled disc and a white glyph; a pending one keeps the outline glyph on pale ground. */
+      .blob-glyph .g.confirmed { background: var(--glyph, var(--ink)); color: #fff; }
+      .blob-glyph svg { width: 15px; height: 15px; }
+      /* City view: the glyphs are bigger than the areas they mark, so they shrink and pending ones step aside. */
+      .zoom-far .blob-glyph .g { width: 16px; height: 16px; }
+      .zoom-far .blob-glyph svg { width: 10px; height: 10px; }
+      .zoom-far .blob-glyph .g.pending { display: none; }
       .leaflet-tooltip-top::before { border-top-color: var(--line); }
 
       /* You, on the map. A div, never a vector: the overlay pane counts hexagons. */
       .me span {
-        display: block; width: 14px; height: 14px; margin: 2px; border-radius: 99px;
+        position: relative; display: block; width: 14px; height: 14px; margin: 2px; border-radius: 99px;
         background: var(--agua); border: 3px solid #fff;
         box-shadow: 0 0 0 1px rgb(10 108 156 / .55), 0 2px 8px rgb(22 32 26 / .38);
+      }
+      /* The pulse is a ring behind the dot that animates only transform and opacity (compositor, no repaint). */
+      .me::before {
+        content: ''; position: absolute; inset: 2px; border-radius: 99px;
+        background: rgb(10 108 156 / .4); opacity: 0;
         animation: pulse 2.6s cubic-bezier(.16, 1, .3, 1) infinite;
       }
       @keyframes pulse {
-        0%, 70%, 100% { box-shadow: 0 0 0 1px rgb(10 108 156 / .55), 0 2px 8px rgb(22 32 26 / .38); }
-        35% { box-shadow: 0 0 0 9px rgb(10 108 156 / 0), 0 2px 8px rgb(22 32 26 / .38); }
+        0% { transform: scale(1); opacity: .55; }
+        35% { transform: scale(2.3); opacity: 0; }
+        70%, 100% { transform: scale(1); opacity: 0; }
       }
 
       /*
@@ -1268,29 +1782,40 @@ import { siteNotice, unofficialNotice } from '../content.js';
       .identity-toggle {
         display: inline-flex; align-items: center; gap: .32rem;
         padding: .36rem .64rem .36rem .48rem;
-        border: 1px solid var(--line); border-radius: 99px;
-        background: rgb(251 252 249 / .93); backdrop-filter: blur(10px);
-        box-shadow: 0 4px 14px rgb(22 32 26 / .14);
-        color: var(--muted); font: inherit; font-size: .74rem; font-weight: 800;
-        line-height: 1; white-space: nowrap; cursor: pointer;
+        border: 1px solid var(--control-line); border-radius: 99px;
+        background: var(--surface);
+        box-shadow: var(--shadow-float);
+        color: var(--ink); font: inherit; font-size: .8rem; font-weight: 800;
+        line-height: 1; white-space: nowrap; cursor: pointer; position: relative;
       }
+      /* Grows the tap area past 44px without growing the visible pill. */
+      .identity-toggle::after { content: ''; position: absolute; inset: -8px -4px; }
       .identity-toggle svg { width: 15px; height: 15px; flex: none; color: var(--ink); }
-      .identity-toggle:hover,
+      /* The site name shows beside the marker only where there is room for it (from 56rem). */
+      .identity-name { display: none; font-family: Comfortaa, 'Nunito Variable', sans-serif; font-weight: 700; }
+      .identity-name::after { content: '·'; margin-left: .32rem; color: var(--muted); }
+      .plate-link {
+        padding: .3rem 0; border: 0; background: none; color: var(--agua);
+        font: inherit; font-size: .84rem; font-weight: 800; text-decoration: underline; cursor: pointer;
+      }
       .identity-toggle[aria-expanded='true'] { color: var(--ink); border-color: var(--muted); }
 
       /* The expanded panel: the wordmark and the full unofficial naming. */
       .plate {
         display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem 1rem;
-        padding: .7rem 1rem; border: 1px solid var(--line); border-radius: 14px;
-        background: rgb(251 252 249 / .93); backdrop-filter: blur(10px);
-        box-shadow: 0 6px 22px rgb(22 32 26 / .14);
-        animation: identity-open .2s cubic-bezier(.16, 1, .3, 1);
+        padding: .7rem 1rem; border: 1px solid var(--line); border-radius: var(--r-lg);
+        background: var(--surface);
+        box-shadow: var(--shadow-float);
       }
       /* An author `display` beats the UA `[hidden]` rule, so restate it. */
       .plate[hidden] { display: none; }
+      /* The 4px slide is spatial movement: it only exists when the visitor has not asked for less. */
+      @media (prefers-reduced-motion: no-preference) {
+        .plate { animation: identity-open .2s cubic-bezier(.16, 1, .3, 1); }
+      }
       @keyframes identity-open { from { opacity: 0; transform: translateY(-4px); } }
-      .wordmark { margin: 0; font-family: Comfortaa, Nunito, sans-serif; font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; }
-      .unofficial { margin: 0; color: var(--muted); font-size: .74rem; line-height: 1.4; max-width: 62ch; text-wrap: pretty; }
+      .wordmark { margin: 0; font-family: Comfortaa, 'Nunito Variable', sans-serif; font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; }
+      .unofficial { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.4; max-width: 62ch; text-wrap: pretty; }
 
       /*
        * First-run onboarding: a section that comes *before* the map on every
@@ -1367,14 +1892,13 @@ import { siteNotice, unofficialNotice } from '../content.js';
          * above it while the control stays right after the heading in DOM
          * order, which `order` alone could not deliver from inside the
          * content column. The desktop block puts it back in the flow. */
-        position: absolute; top: calc(.9rem + env(safe-area-inset-top)); right: 1.15rem; z-index: 1;
+        position: absolute; top: calc(.2rem + env(safe-area-inset-top)); right: .35rem; z-index: 1;
       }
       .onboarding-skip {
-        margin: -.2rem -.2rem -.35rem auto; padding: .2rem .45rem;
+        margin: 0 0 0 auto; min-height: 44px; padding: .6rem .8rem;
         border: 0; background: none; color: var(--muted);
         font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer;
       }
-      .onboarding-skip:hover { color: var(--ink); }
       /*
        * One box, every step. The assets are not one shape — `3onboard.webp` is
        * 1080x810 while the other three are 810x1080 — so a figure sized only
@@ -1396,8 +1920,8 @@ import { siteNotice, unofficialNotice } from '../content.js';
       }
       .onboarding-figure img { width: 100%; height: 100%; object-fit: contain; }
       .onboarding-title {
-        margin: 0 0 .4rem; font-family: Comfortaa, Nunito, sans-serif; font-weight: 700;
-        font-size: 1.12rem; letter-spacing: -.02em; text-wrap: balance;
+        margin: 0 0 .55rem; font-family: Comfortaa, 'Nunito Variable', sans-serif; font-weight: 700;
+        font-size: 1.45rem; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance;
       }
       .onboarding-title:focus-visible { outline: none; }
       /*
@@ -1407,7 +1931,7 @@ import { siteNotice, unofficialNotice } from '../content.js';
        * focus on step 1 and the pointer-path success focus stay unpainted.
        */
       html[data-input='keyboard'] .onboarding-title:focus-visible { outline: 2px solid var(--agua); outline-offset: 3px; border-radius: 4px; }
-      .onboarding-body { margin: 0 0 .2rem; color: var(--muted); font-size: .88rem; line-height: 1.55; }
+      .onboarding-body { margin: 0 0 .2rem; color: var(--muted); font-size: .94rem; line-height: 1.55; }
       .onboarding-note { margin: .5rem 0 0; color: #8A5A00; font-size: .82rem; line-height: 1.5; font-weight: 600; }
       /*
        * Live regions must never leave the accessibility tree, so the empty
@@ -1421,7 +1945,7 @@ import { siteNotice, unofficialNotice } from '../content.js';
        * open — completion only happens on the last step.
        */
       .onboarding-success {
-        margin: .7rem 0 0; padding: .65rem .8rem; border-radius: 10px;
+        margin: .7rem 0 0; padding: .65rem .8rem; border-radius: var(--r-sm);
         background: #EAF6EC; color: #1A7A3A; border: 1px solid #C2E7C8;
         font-size: .85rem; line-height: 1.5; font-weight: 700;
       }
@@ -1435,14 +1959,18 @@ import { siteNotice, unofficialNotice } from '../content.js';
        */
       .onboarding-legal {
         margin: .85rem 0 0; padding-top: .7rem; border-top: 1px solid var(--line);
-        color: var(--muted); font-size: .7rem; line-height: 1.5; text-wrap: pretty;
+        color: var(--muted); font-size: .8rem; line-height: 1.5; text-wrap: pretty;
       }
+      /* Secondary to "Siguiente": the step's emphasis without a second filled primary. */
       .onboarding-activate {
+        display: flex; align-items: center; justify-content: center; gap: .45rem;
         margin-top: .7rem; width: 100%; padding: .68rem; font: inherit; font-weight: 800; font-size: .9rem;
-        color: #fff; background: var(--agua); border: 0; border-radius: 12px; cursor: pointer;
+        color: var(--agua); background: #fff; border: 1.5px solid var(--agua); border-radius: var(--r-md); cursor: pointer;
       }
-      .onboarding-activate:hover { background: #085C85; }
-      .onboarding-activate[data-busy] { color: rgb(255 255 255 / .75); cursor: progress; }
+      /* An author `display` beats the UA `[hidden]` rule, so restate it. */
+      .onboarding-activate[hidden] { display: none; }
+      .onboarding-activate svg { width: 18px; height: 18px; flex: none; }
+      .onboarding-activate[data-busy] { color: var(--muted); border-color: var(--muted); cursor: progress; }
       .onboarding-meta { display: flex; align-items: center; gap: .55rem; margin-top: .95rem; }
       .onboarding-dots { display: flex; gap: .3rem; }
       .onboarding-dots span { width: 6px; height: 6px; border-radius: 99px; background: var(--line); }
@@ -1458,56 +1986,82 @@ import { siteNotice, unofficialNotice } from '../content.js';
        */
       .onboarding-nav { flex: none; margin: .85rem 0 0; }
       .onboarding-ghost {
-        padding: .62rem .9rem; font: inherit; font-size: .86rem; font-weight: 700;
-        color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+        min-height: 44px; padding: .62rem .9rem; font: inherit; font-size: .86rem; font-weight: 700;
+        color: var(--ink); background: #fff; border: 1px solid var(--control-line); border-radius: var(--r-md); cursor: pointer;
       }
-      .onboarding-ghost:hover { border-color: var(--muted); }
       .onboarding-ghost:disabled { color: var(--muted); opacity: .55; cursor: default; }
       .onboarding-primary {
-        flex: 1; padding: .68rem; font: inherit; font-weight: 800; font-size: .9rem;
-        color: #fff; background: var(--ink); border: 0; border-radius: 12px; cursor: pointer;
+        flex: 1; min-height: 44px; padding: .68rem; font: inherit; font-weight: 800; font-size: .9rem;
+        color: #fff; background: var(--ink); border: 0; border-radius: var(--r-md); cursor: pointer;
       }
-      .onboarding-primary:hover { background: #0B120E; }
 
       /* The thank-you modal: a native dialog styled into the daylight world. */
       #thanks {
         max-width: 22rem; width: calc(100% - 3rem); margin: auto; padding: 1.4rem 1.5rem;
-        border: 1px solid var(--line); border-radius: 16px;
+        border: 1px solid var(--line); border-radius: var(--r-lg);
         background: var(--surface); color: var(--ink);
-        box-shadow: 0 24px 60px rgb(22 32 26 / .3);
+        box-shadow: var(--shadow-modal);
       }
       #thanks::backdrop { background: rgb(22 32 26 / .4); backdrop-filter: blur(3px); }
-      #thanks h2 { margin: 0 0 .6rem; font-family: Comfortaa, Nunito, sans-serif; font-size: 1.25rem; letter-spacing: -.02em; }
+      /*
+       * Dialogs fade in and out instead of popping: opacity (and, for motion
+       * that is allowed, a small scale) is transitioned from `@starting-style`,
+       * and `display`/`overlay` with `allow-discrete` keep the top layer alive
+       * until the fade-out ends. Reduced motion drops the transition entirely.
+       */
+      @media (prefers-reduced-motion: no-preference) {
+        dialog, dialog::backdrop {
+          opacity: 0;
+          transition: opacity .18s cubic-bezier(.23, 1, .32, 1), transform .18s cubic-bezier(.23, 1, .32, 1),
+            display .18s allow-discrete, overlay .18s allow-discrete;
+        }
+        dialog { transform: scale(.96); }
+        dialog[open], dialog[open]::backdrop { opacity: 1; }
+        dialog[open] { transform: none; }
+        @starting-style {
+          dialog[open], dialog[open]::backdrop { opacity: 0; }
+          dialog[open] { transform: scale(.96); }
+        }
+      }
+      #thanks h2 { margin: 0 0 .6rem; font-family: Comfortaa, 'Nunito Variable', sans-serif; font-size: 1.25rem; letter-spacing: -.02em; }
       #thanks p { margin: 0 0 1.1rem; color: var(--muted); font-size: .9rem; line-height: 1.55; }
       #thanks button {
         width: 100%; padding: .7rem; font: inherit; font-weight: 800; font-size: .92rem;
-        color: #fff; background: var(--ink); border: 0; border-radius: 12px; cursor: pointer;
+        color: #fff; background: var(--ink); border: 0; border-radius: var(--r-md); cursor: pointer;
       }
-      #thanks button:hover { background: #0B120E; }
 
       /* The cell-info modal shares the daylight dialog shell. */
       #cell-info {
         max-width: 24rem; width: calc(100% - 3rem); margin: auto; padding: 1.4rem 1.5rem;
-        border: 1px solid var(--line); border-radius: 16px;
+        border: 1px solid var(--line); border-radius: var(--r-lg);
         background: var(--surface); color: var(--ink);
-        box-shadow: 0 24px 60px rgb(22 32 26 / .3);
+        box-shadow: var(--shadow-modal);
       }
       #cell-info::backdrop { background: rgb(22 32 26 / .4); backdrop-filter: blur(3px); }
-      #cell-info h2 { margin: 0 0 .8rem; font-family: Comfortaa, Nunito, sans-serif; font-size: 1.25rem; letter-spacing: -.02em; }
+      #cell-info h2 { margin: 0 0 .8rem; font-family: Comfortaa, 'Nunito Variable', sans-serif; font-size: 1.25rem; letter-spacing: -.02em; }
       #cell-info button {
         width: 100%; padding: .7rem; font: inherit; font-weight: 800; font-size: .92rem;
-        color: #fff; background: var(--ink); border: 0; border-radius: 12px; cursor: pointer;
+        color: #fff; background: var(--ink); border: 0; border-radius: var(--r-md); cursor: pointer;
       }
-      #cell-info button:hover { background: #0B120E; }
-      .cell-info-list { margin: 0 0 1rem; padding: 0; list-style: none; display: grid; gap: .4rem; }
+      .dialog-notice { margin: 0 0 1rem; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+      /* A pointer opened the dialog: the first button takes focus without painting a ring that looks pre-selected. Keyboard keeps it. */
+      html[data-input='pointer'] dialog button:focus-visible { outline: none; }
+      /* Rows sit directly on the dialog card, split by a divider instead of a card inside a card. */
+      .cell-info-list { margin: 0 0 1rem; padding: 0; list-style: none; display: grid; }
       .cell-info-list li {
         display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .55rem;
-        padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 11px; background: #fff; font-size: .88rem;
+        padding: .6rem 0; font-size: .88rem;
       }
+      .cell-info-list li + li { border-top: 1px solid var(--line); }
       .cell-info-list svg { width: 17px; height: 17px; color: var(--ink); }
       .cell-info-list li > span { font-weight: 800; }
       .cell-info-list li > span small { display: block; margin-top: .12rem; color: var(--muted); font-size: .72rem; font-weight: 600; }
       .cell-info-list em { color: var(--muted); font-style: normal; font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .cell-info-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem; }
+      #cell-info .cell-info-actions button {
+        width: auto; flex: 1 1 auto; min-height: 44px; padding: .5rem .8rem; font-size: .84rem;
+        color: var(--agua); background: #fff; border: 1.5px solid var(--agua);
+      }
       .cell-info-streets { margin: 0 0 1rem; color: var(--muted); font-size: .85rem; line-height: 1.5; }
       .cell-info-streets strong { color: var(--ink); font-weight: 800; }
       .cell-info-streets ul { margin: .35rem 0 0; padding-left: 1.1rem; }
@@ -1518,26 +2072,31 @@ import { siteNotice, unofficialNotice } from '../content.js';
       .rail {
         position: fixed; z-index: 600; left: 0; right: 0; bottom: 0;
         max-height: 86dvh; display: flex; flex-direction: column;
-        border-top: 1px solid var(--line); border-radius: 20px 20px 0 0;
-        background: rgb(251 252 249 / .97); backdrop-filter: blur(14px);
+        border-top: 1px solid var(--line); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+        background: var(--surface);
         box-shadow: 0 -10px 34px rgb(22 32 26 / .16);
-        transition: transform .42s cubic-bezier(.16, 1, .3, 1);
+        transition: transform .28s cubic-bezier(.32, .72, 0, 1);
       }
-      .rail[data-state='peek'] { transform: translateY(calc(100% - 9.6rem)); }
+      .rail[data-state='peek'] { transform: translateY(calc(100% - var(--peek))); }
       .rail[data-state='open'] { transform: translateY(0); }
 
       .grip {
         display: grid; justify-items: center; gap: .4rem; width: 100%;
         padding: .7rem 1rem .3rem; border: 0; background: none; color: var(--muted);
         font: inherit; font-size: .78rem; cursor: pointer;
+        /* The handle is dragged (see `watchGripDrag`): the browser must not claim the gesture for scrolling. */
+        touch-action: none;
       }
-      .grip-bar { width: 2.4rem; height: 4px; border-radius: 99px; background: var(--line); }
-      .grip:hover { color: var(--ink); }
+      .grip-bar { width: 2.4rem; height: 4px; border-radius: 99px; background: var(--control-line); }
 
       .answer {
         margin: 0; padding: 0 1.15rem .95rem; font-size: 1.02rem; font-weight: 800;
         letter-spacing: -.01em; text-wrap: balance;
       }
+
+      /* Focused by script when the first run closes: the ring shows only for keyboard users. */
+      .answer:focus-visible { outline: none; }
+      html[data-input='keyboard'] .answer:focus-visible { outline: 2px solid var(--agua); outline-offset: 3px; }
 
       .rail-body { overflow-y: auto; padding: .6rem 1.15rem calc(1.4rem + env(safe-area-inset-bottom)); }
 
@@ -1548,16 +2107,17 @@ import { siteNotice, unofficialNotice } from '../content.js';
        * rail shows both panels at once, as it always has.
        */
       .rail-tabs {
-        display: grid; grid-template-columns: 1fr 1fr; gap: .25rem;
+        /* `minmax(0, 1fr)`: a bare `1fr` has an `auto` minimum, so a long label at 200% text pushed the second tab out of the strip. */
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .25rem;
         margin: 0 0 1.15rem; padding: .25rem;
-        border: 1px solid var(--line); border-radius: 99px; background: var(--ground);
+        border: 1px solid var(--control-line); border-radius: 99px; background: var(--ground);
       }
       .rail-tabs[hidden] { display: none; }
       .rail-tab {
-        padding: .5rem .75rem; border: 0; border-radius: 99px;
-        background: none; color: var(--muted);
+        min-height: 44px; padding: .5rem; border: 0; border-radius: 99px;
+        background: none; color: var(--muted); overflow-wrap: anywhere;
         font: inherit; font-size: .87rem; font-weight: 700; cursor: pointer;
-        transition: background-color .18s ease, color .18s ease;
+        transition: background-color .18s ease, color .18s ease, transform .12s ease-out;
       }
       .rail-tab[aria-selected='true'] {
         background: var(--surface); color: var(--ink);
@@ -1596,9 +2156,23 @@ import { siteNotice, unofficialNotice } from '../content.js';
        * for everything — keeps the lede under the heading exactly as before.
        */
       .rail-body[data-tabs='on']:has(> #report-panel[data-tab-state='active']) > .lede { display: none; }
+      /*
+       * The strip sits right under the h1 on both tabs: the lede (reports tab
+       * only) falls below it, so the control never moves after it is tapped.
+       * Visual order only; the DOM and the tab sequence stay as they are.
+       */
+      .rail-body[data-tabs='on'] { display: flex; flex-direction: column; }
+      .rail-body[data-tabs='on'] > h1 { order: -2; }
+      .rail-body[data-tabs='on'] > .rail-tabs { order: -1; }
+      /*
+       * A bottom-anchored sheet sized by its content would put the strip 149px
+       * higher on the taller reports tab. A fixed height keeps the strip under
+       * the thumb on both tabs; the peek transform is relative, so it still works.
+       */
+      .rail:has(> .rail-body[data-tabs='on']) { height: 86dvh; }
 
       h1 {
-        margin: .1rem 0 .45rem; font-family: Comfortaa, Nunito, sans-serif; font-weight: 700;
+        margin: .1rem 0 .45rem; font-family: Comfortaa, 'Nunito Variable', sans-serif; font-weight: 700;
         font-size: clamp(1.6rem, 5.2vw, 2.1rem); line-height: 1.1; letter-spacing: -.02em; text-wrap: balance;
       }
       .lede { margin: 0 0 1rem; color: var(--muted); font-size: .9rem; line-height: 1.55; max-width: 46ch; }
@@ -1612,6 +2186,25 @@ import { siteNotice, unofficialNotice } from '../content.js';
       }
       .legend svg { width: 15px; height: 15px; color: var(--ink); }
       .legend b { font-weight: 800; }
+      /* Firmness key on its own line: plain inline items, not a third set of white pills. */
+      #map-legend { margin-top: 1rem; }
+      .legend.legend-states { margin-top: -.75rem; }
+      .legend li.legend-state { padding: .3rem .15rem; border: 0; background: none; color: var(--muted); }
+      /* The same weights the map draws: a solid disc for a quorum, a dashed outline for one claim. */
+      .swatch { width: 14px; height: 14px; border-radius: 99px; border: 2px solid var(--muted); background: var(--muted); }
+      .swatch.dashed { border-style: dashed; background: transparent; }
+
+      /* Closed on a phone: the list is the content of this tab, the filters are the exception. */
+      .filters-box { margin: 0 0 .9rem; }
+      .filters-box[hidden] { display: none; }
+      .filters-box > summary { min-height: 44px; display: flex; align-items: center; color: var(--agua); font-size: .85rem; font-weight: 800; cursor: pointer; }
+      .filters-box .filters { margin-top: .3rem; }
+      .answer .answer-locate {
+        display: flex; align-items: center; gap: .4rem; min-height: 44px; margin-top: .1rem; padding: 0;
+        border: 0; background: none; color: var(--agua); font: inherit; font-size: .9rem; font-weight: 800; cursor: pointer;
+      }
+      .answer .answer-locate svg { width: 16px; height: 16px; flex: none; }
+      .answer .answer-locate span { text-decoration: underline; }
 
       .panel { padding-top: 1.15rem; border-top: 1px solid var(--line); }
       .panel + .panel { margin-top: 1.15rem; }
@@ -1620,67 +2213,91 @@ import { siteNotice, unofficialNotice } from '../content.js';
 
       .filters { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; margin-bottom: .55rem; }
       .filter { display: grid; gap: .25rem; }
-      .filter span { color: var(--muted); font-size: .74rem; }
+      .filter span, .filter small { color: var(--muted); font-size: .74rem; }
+      .filter small[hidden] { display: none; }
       select {
-        font: inherit; font-size: .85rem; padding: .4rem 1.9rem .4rem .6rem; color: var(--ink);
+        /* At least 16px: iOS Safari zooms the page when a smaller control takes focus. */
+        font: inherit; font-size: max(1rem, 1em); min-height: 44px; padding: .35rem 1.9rem .35rem .6rem; color: var(--ink);
         background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2354655B' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right .45rem center / 14px;
-        border: 1px solid var(--line); border-radius: 9px; appearance: none; cursor: pointer;
+        border: 1px solid var(--control-line); border-radius: var(--r-sm); appearance: none; cursor: pointer;
       }
+      select[aria-invalid='true'] { border-color: #B45309; box-shadow: 0 0 0 1px #B45309; }
 
       #map-state { margin: .2rem 0 .7rem; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+      #map-state[data-tone='error'] { color: #9A3412; font-weight: 700; }
+      /* Recovery actions inside the status line: quiet outlined buttons, never a second primary. */
+      #map-state .retry, #map-state .empty-cta {
+        display: block; margin-top: .6rem; min-height: 44px; padding: .5rem 1rem;
+        font: inherit; font-size: .85rem; font-weight: 800; color: var(--agua);
+        background: #fff; border: 1.5px solid var(--agua); border-radius: var(--r-md); cursor: pointer;
+      }
 
       .provider-fields { display: grid; gap: .55rem; margin: -.2rem 0 .9rem; }
       .provider-field { display: grid; gap: .25rem; }
       .provider-field > span { color: var(--muted); font-size: .78rem; }
 
       #cell-list { margin: 0; padding: 0; list-style: none; display: grid; gap: .3rem; }
-      #cell-list li {
+      .cell-row {
         display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .55rem;
-        padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 11px;
-        background: #fff; font-size: .87rem;
+        width: 100%; padding: .55rem .7rem; border: 1px solid var(--control-line); border-radius: var(--r-md);
+        background: #fff; font: inherit; font-size: .87rem; color: inherit; text-align: left; cursor: pointer;
       }
       #cell-list svg { width: 17px; height: 17px; color: var(--ink); }
+      #cell-list li > .cell-row > span { font-weight: 800; }
+      #cell-list li > .cell-row > span small { display: block; margin-top: .12rem; color: var(--muted); font-size: .72rem; font-weight: 600; }
       #cell-list em { color: var(--ink); font-style: normal; font-weight: 800; font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-      #cell-list li { cursor: pointer; }
-      #cell-list li.pending { border-style: dashed; opacity: .82; }
-      #cell-list li.pending span { color: var(--muted); }
+      .cell-row.pending { border-style: dashed; }
+      .cell-row.pending > span { color: var(--muted); }
 
       .locate {
         margin-top: .7rem; width: 100%; padding: .6rem; font: inherit; font-size: .84rem; font-weight: 700;
-        color: var(--agua); background: #fff; border: 1px dashed var(--line); border-radius: 11px; cursor: pointer;
+        color: var(--agua); background: #fff; border: 1px dashed var(--control-line); border-radius: var(--r-md); cursor: pointer;
       }
-      .locate:hover { border-color: var(--agua); background: #F1F8FC; }
       .locate[data-busy] { color: var(--muted); cursor: progress; }
 
       fieldset { margin: 0 0 .9rem; padding: 0; border: 0; }
       legend { padding: 0; margin-bottom: .45rem; color: var(--muted); font-size: .78rem; }
       .choices { display: flex; flex-wrap: wrap; gap: .4rem; }
       .choices label {
-        display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .75rem;
-        border: 1px solid var(--line); border-radius: 99px; background: #fff; font-size: .87rem; cursor: pointer;
+        display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; padding: .45rem .75rem;
+        border: 1px solid var(--control-line); border-radius: 99px; background: #fff; font-size: .87rem; cursor: pointer;
         transition: border-color .18s ease, background-color .18s ease;
       }
-      .choices label:hover { border-color: var(--muted); }
       .choices input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--agua); flex: none; }
       .choices label:has(input:checked) { border-color: var(--agua); background: #E8F4FB; }
 
       #submit {
-        width: 100%; padding: .78rem; font: inherit; font-weight: 800; font-size: .95rem;
-        color: #fff; background: var(--ink); border: 0; border-radius: 12px; cursor: pointer;
+        width: 100%; min-height: 44px; padding: .78rem; font: inherit; font-weight: 800; font-size: .95rem;
+        color: #fff; background: var(--ink); border: 0; border-radius: var(--r-md); cursor: pointer;
         transition: transform .18s cubic-bezier(.16, 1, .3, 1), background-color .18s ease;
       }
-      #submit:hover { background: #0B120E; }
       #submit:active { transform: scale(.985); }
+      #submit:disabled { opacity: .6; cursor: progress; }
 
-      #report-state { margin: .7rem 0 0; padding: .65rem .8rem; border-radius: 10px; border: 1px solid transparent; font-size: .85rem; line-height: 1.5; }
-      #report-state:empty { display: none; }
+      #report-state { margin: .7rem 0 0; padding: .65rem .8rem; border-radius: var(--r-sm); border: 1px solid transparent; font-size: .85rem; line-height: 1.5; }
+      /* A live region stays in the accessibility tree (no display:none): only its box goes away while it is empty. */
+      #report-state:empty { margin: 0; padding: 0; border: 0; }
       #report-state[data-tone='info'] { background: #E8F4FB; color: #0A6C9C; border-color: #B7E0F5; }
       #report-state[data-tone='warn'] { background: #FEF6E7; color: #8A5A00; border-color: #F2DCB0; font-weight: 700; }
       #report-state[data-tone='error'] { background: #FDECEC; color: #9A3412; border-color: #F3C5C5; font-weight: 700; }
       #report-state[data-tone='success'] { background: #EAF6EC; color: #1A7A3A; border-color: #C2E7C8; font-weight: 700; }
 
       @media (max-width: 55.99rem) {
-        .leaflet-bottom { bottom: 9.6rem; }
+        .leaflet-container .leaflet-bottom { bottom: var(--peek); }
+        /*
+         * Open, the sheet reaches up to 86dvh and left only ~118px of map at 390x844:
+         * not enough for the stacked zoom pair plus the locate control, which sank under it.
+         * The controls go in one row (about 44px tall) so they stay in the strip above the
+         * sheet. No transition: the sheet already animates, and reduced motion has nothing to drop.
+         */
+        .rail[data-state='open'] ~ .garden .leaflet-top.leaflet-right { display: flex; align-items: flex-start; }
+        .rail[data-state='open'] ~ .garden .leaflet-control-zoom { display: flex; }
+        .rail[data-state='open'] ~ .garden .leaflet-control-zoom a { border-bottom: 0; }
+        .rail[data-state='open'] ~ .garden .leaflet-control-zoom a + a { border-left: 1px solid var(--control-line); }
+        /* Open, the sheet needs its height for the panel: at 200% text a 5-line answer ate ~400px. The full text is in the list. */
+        .rail[data-state='open'] .answer {
+          display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+        }
       }
 
       @media (min-width: 56rem) {
@@ -1690,12 +2307,14 @@ import { siteNotice, unofficialNotice } from '../content.js';
           transform: none !important; box-shadow: 10px 0 34px rgb(22 32 26 / .14);
         }
         .grip { display: none; }
-        .answer { padding: 1.9rem 1.5rem .25rem; font-size: 1.1rem; }
+        .answer { padding: 1.9rem 1.5rem .25rem; font-size: 1.3rem; line-height: 1.25; }
+        h1 { font-size: clamp(1.4rem, 2.2vw, 1.7rem); }
         .rail-body { padding: .6rem 1.5rem 2rem; }
         /* The column has room for both panels, so the split never applies here.
          * `watchRailTabs` drops the matching ARIA so the two agree. */
         .rail-tabs { display: none; }
         .identity { left: 26.5rem; }
+        .identity-name { display: inline; }
         /*
          * Desktop composition: the same owned viewport, laid out as a
          * two-column editorial spread — large illustration on the left,
@@ -1707,7 +2326,7 @@ import { siteNotice, unofficialNotice } from '../content.js';
           position: relative; inset: auto;
           width: 100%; height: 100dvh;
           display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-          grid-template-rows: minmax(0, 1fr) auto;
+          grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
           align-items: stretch;
           column-gap: clamp(2.5rem, 6vw, 6rem);
           padding: 2.5rem clamp(2.25rem, 7vw, 6.5rem);
@@ -1720,14 +2339,15 @@ import { siteNotice, unofficialNotice } from '../content.js';
         /* The same standardized box, sized for the column. */
         .onboarding-figure { height: 100%; max-height: min(76dvh, 44rem); width: 100%; max-width: 42rem; margin: 0; }
         .onboarding-content {
-          grid-column: 2; grid-row: 1;
-          justify-content: center;
+          grid-column: 2; grid-row: 2;
+          justify-content: flex-start;
           max-width: 34rem;
           overflow: visible;
         }
         /* Back in the flow: the right column has room for it above the heading. */
-        .onboarding-head { position: static; margin: 0 0 1.3rem; }
-        .onboarding-skip { font-size: .84rem; }
+        .onboarding-head { position: static; justify-content: flex-start; margin: 0 0 1.3rem; }
+        /* The padding is the tap area; the negative margin puts the word itself on the title's left edge. */
+        .onboarding-skip { margin: 0 0 0 -.8rem; font-size: .84rem; }
         .onboarding-title {
           margin: 0 0 .95rem;
           font-size: clamp(1.85rem, 3vw, 2.7rem); line-height: 1.12;
@@ -1739,7 +2359,7 @@ import { siteNotice, unofficialNotice } from '../content.js';
         .onboarding-meta { margin-top: 1.7rem; }
         .onboarding-dots span { width: 7px; height: 7px; }
         .onboarding-progress { font-size: .8rem; }
-        .onboarding-nav { grid-column: 2; grid-row: 2; flex: none; margin-top: .7rem; max-width: 24rem; }
+        .onboarding-nav { grid-column: 2; grid-row: 3; flex: none; margin-top: 1.75rem; max-width: 24rem; }
         .onboarding-ghost { padding: .72rem .95rem; font-size: .92rem; }
         .onboarding-primary { padding: .78rem; font-size: .97rem; }
         .onboarding-legal {
@@ -1748,9 +2368,30 @@ import { siteNotice, unofficialNotice } from '../content.js';
         }
       }
 
+      /* Hover only where there is a hover: on touch the last tapped control kept its hover colour. */
+      @media (hover: hover) and (pointer: fine) {
+        .locate-control:hover { background: #fff; color: var(--agua); }
+        .identity-toggle:hover { color: var(--ink); border-color: var(--muted); }
+        .onboarding-skip:hover { color: var(--ink); }
+        .onboarding-activate:hover { background: #F1F8FC; }
+        .onboarding-ghost:hover { border-color: var(--muted); }
+        .onboarding-primary:hover, #thanks button:hover, #cell-info button:hover, #submit:hover { background: #0B120E; }
+        #cell-info .cell-info-actions button:hover { background: #F1F8FC; }
+        .grip:hover { color: var(--ink); }
+        #map-state .retry:hover, #map-state .empty-cta:hover { background: #F1F8FC; }
+        .locate:hover { border-color: var(--agua); background: #F1F8FC; }
+        .choices label:hover { border-color: var(--muted); }
+      }
+
+      /* Pressed feedback for touch: a pressed control that does not move feels like a tap that did not register. */
+      @media (prefers-reduced-motion: no-preference) {
+        .cell-row, .empty-cta, .retry, .onboarding-primary, .onboarding-ghost, dialog button { transition: transform .12s ease-out; }
+        :is(.rail-tab, .cell-row, .empty-cta, .retry, .onboarding-primary, .onboarding-ghost, dialog button):active:not(:disabled) { transform: scale(.97); }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .rail, #submit { transition: none; }
-        .me span { animation: none; }
+        .me::before { animation: none; }
         .onboarding { animation: none; }
         .onboarding-stage, .onboarding-content, .onboarding { transition: none; }
       }
