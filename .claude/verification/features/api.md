@@ -1,6 +1,6 @@
 # API features
 
-Commands below were run against production (`--base https://mis-servicios-api.onilabs-dev.workers.dev`) on 2026-11-23, with the Worker's gates `PUBLIC_MAP_ENABLED=true`, the others `false`. Without `--base` they call `http://127.0.0.1:8787` (wrangler dev); if nothing listens there the command exits 1 with `did not answer (ECONNREFUSED)  ->  start the Worker (...)`.
+Commands below were run against production (`--base https://mis-servicios-api.onilabs-dev.workers.dev`) on 2026-11-23, with the Worker's gates `PUBLIC_MAP_ENABLED=true`, the others `false`. Since 2026-12-05 `INTAKE_ENABLED` and `RETENTION_WORKER_ENABLED` are `true` too; `ALERT_DISPATCH_ENABLED` stays `false` until the Telegram secrets are set. Without `--base` they call `http://127.0.0.1:8787` (wrangler dev); if nothing listens there the command exits 1 with `did not answer (ECONNREFUSED)  ->  start the Worker (...)`.
 
 ## Health
 

@@ -35,12 +35,13 @@
   "vars": {
     // Enable in order: map, dispatch (needs the Telegram secrets), retention, then intake. Intake is refused unless
     // retention is also on, because names must be purged in 24 h and events in 48 h.
-    // The map is on: it only publishes aggregated cells. Intake stays off until alerts can be delivered: with
-    // dispatch off, alerts wait in the queue and go out late once it is turned on.
-    "INTAKE_ENABLED": "false",
+    // Map, retention and intake are on. Dispatch stays off until TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set:
+    // without them every send fails, and after maxDeliveryAttempts the alert is failed for good. While it is off,
+    // alerts wait as pending and go out late once it is turned on (retention drops intents older than 30 days).
+    "INTAKE_ENABLED": "true",
     "PUBLIC_MAP_ENABLED": "true",
     "ALERT_DISPATCH_ENABLED": "false",
-    "RETENTION_WORKER_ENABLED": "false",
+    "RETENTION_WORKER_ENABLED": "true",
     "H3_RESOLUTION": "9",
     // Hourly is enough: public reads already hide expired episodes, so this job only materialises the closure
     // and an idle database is not queried more often than needed.
