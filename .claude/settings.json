@@ -1,3 +1,6 @@
 {
-  "agent": "skuizops:lemon"
+  "agent": "skuizops:lemon",
+  "enabledPlugins": {
+    "skuizops@juicebar": true
+  }
 }
