@@ -215,6 +215,8 @@ const description = 'Mapa comunitario de cortes de agua, luz e internet en Lima.
       // Leaflet and h3-js are loaded after the first paint (see `loadMapRuntime`):
       // the onboarding, the rail and the report form never wait for them.
       import type * as Leaflet from 'leaflet';
+      // Static on purpose: inlineStylesheets 'always' deletes a lazily imported CSS file, and Vite's preload of it then 404s and the map never starts.
+      import 'leaflet/dist/leaflet.css';
       import {
         areaRows, basemap, boundsOf, cellContainsPosition, cellInZone, countAreas, dedupeRows, defaultCenter, defaultZoom, describeCell, formatDistance,
         isH3Loaded, leadAnswer, loadH3, loadingMessage, positionCell, providerLabel, providerOptions, serviceStyles, soleProvider, sortByProximity, summarizeCells, toCellBlobs, toPublicCells, toZones, zoneAt, zoneBounds,
@@ -372,7 +374,7 @@ const description = 'Mapa comunitario de cortes de agua, luz e internet en Lima.
        */
       async function loadMapRuntime(): Promise<void> {
         try {
-          const [leaflet] = await Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]);
+          const leaflet = await import('leaflet');
           L = leaflet.default;
           startMap();
           render();
